@@ -13,9 +13,12 @@
   <link rel="stylesheet" href="../shared/styles.css">
 </head>
 <body class="theme-bus" data-saves="bus-v1">
+  <!-- Two levels, like a native transit app: three lists (tabs at the bottom), and a stop's own
+       screen with its arrivals. The phone's back gesture moves between them. -->
   <header class="bs-bar">
-    <a class="bs-back" href="../" aria-label="Back to apps">‹</a>
-    <h1>Bus</h1>
+    <a class="bs-back" id="back" href="../" aria-label="Back to apps">‹</a>
+    <div class="bs-title"><h1 id="title">My stops</h1><p id="subtitle" hidden></p></div>
+    <button type="button" class="bs-save" id="save" hidden aria-pressed="false">☆</button>
   </header>
 
   <div class="boot" role="status"><span class="sr-only">Loading…</span>
@@ -23,41 +26,56 @@
     <div class="boot-card" aria-hidden="true"><i></i><i></i><i class="w80"></i><i class="w60"></i></div>
   </div>
   <main class="bs-main">
-    <div class="bs-search">
-      <svg class="bs-search-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      <input id="q" type="search" inputmode="search" placeholder="Search stops" autocomplete="off" aria-label="Search bus stops by name, road or code">
-      <button type="button" class="bs-near" id="near" aria-label="Stops near me" title="Stops near me">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 21s-6.5-6.1-6.5-11A6.5 6.5 0 0 1 18.5 10c0 4.9-6.5 11-6.5 11z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="10" r="2.3" fill="currentColor"/></svg>
-      </button>
-    </div>
-
-    <section class="bs-group" id="results-group" hidden>
-      <h2 id="results-title">Results</h2>
-      <p class="bs-note" id="find-status" role="status" hidden></p>
-      <ul class="bs-list" id="results"></ul>
+    <!-- My stops -->
+    <section id="view-saved">
+      <ul class="bs-list" id="saved-list"></ul>
+      <div class="bs-empty" id="saved-empty" hidden>
+        <p class="bs-empty-title">No saved stops yet</p>
+        <p>Find a stop, open it and tap ☆ to keep it here.</p>
+        <div class="bs-empty-actions">
+          <a class="bs-pill" href="#nearby">📍 Stops near me</a>
+          <a class="bs-pill" href="#search">🔍 Search</a>
+        </div>
+      </div>
+      <details class="bs-settings">
+        <summary>Data source</summary>
+        <p>Arrival times are LTA's live data. They come through <b>arrivelah</b>, a free public service run by busrouter.sg; if it's down, times won't load. For dependable times, run your own free server with your own LTA key (steps in <a href="https://github.com/mangoomeh/pocket-apps/blob/main/tools/bus-worker.js" target="_blank" rel="noopener">tools/bus-worker.js</a>) and paste its address here.</p>
+        <label class="field"><span>Your own server <small>(optional)</small></span>
+          <input id="server" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://bus.your-name.workers.dev">
+        </label>
+        <div class="actions"><button type="button" class="secondary" id="server-test">Save and test</button></div>
+        <p class="status" id="server-status" hidden></p>
+        <p class="bs-credit">Stops from <a href="https://busrouter.sg" target="_blank" rel="noopener">busrouter.sg</a> · arrivals © LTA DataMall</p>
+      </details>
     </section>
 
-    <section class="bs-group" id="open-group" hidden>
-      <div class="bs-list" id="open-stop"></div>
+    <!-- Nearby -->
+    <section id="view-nearby" hidden>
+      <p class="bs-note" id="nearby-note" role="status"></p>
+      <ul class="bs-list" id="nearby-list"></ul>
     </section>
 
-    <section class="bs-group">
-      <h2 id="mine-title">My stops</h2>
-      <div class="bs-list" id="mine"></div>
-      <p class="bs-note" id="mine-empty" hidden>Search for a stop or tap <b>near me</b>, then save it to see its buses here.</p>
+    <!-- Search -->
+    <section id="view-search" hidden>
+      <div class="bs-search">
+        <svg class="bs-search-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="q" type="search" inputmode="search" enterkeyhint="search" placeholder="Stop name, road or 5-digit code" autocomplete="off" aria-label="Search bus stops">
+      </div>
+      <p class="bs-note" id="search-note" role="status"></p>
+      <ul class="bs-list" id="search-list"></ul>
     </section>
 
-    <details class="bs-settings" id="settings">
-      <summary>Data source</summary>
-      <p>Arrival times are LTA's live data. They come through <b>arrivelah</b>, a free public service run by busrouter.sg; if it's down, times won't load. For dependable times, run your own free server with your own LTA key (steps in <a href="https://github.com/mangoomeh/pocket-apps/blob/main/tools/bus-worker.js" target="_blank" rel="noopener">tools/bus-worker.js</a>) and paste its address here.</p>
-      <label class="field"><span>Your own server <small>(optional)</small></span>
-        <input id="server" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://bus.your-name.workers.dev">
-      </label>
-      <div class="actions"><button type="button" class="secondary" id="server-test">Save and test</button></div>
-      <p class="status" id="server-status" hidden></p>
-      <p class="bs-credit">Stops from <a href="https://busrouter.sg" target="_blank" rel="noopener">busrouter.sg</a> · arrivals © LTA DataMall</p>
-    </details>
+    <!-- One stop -->
+    <section id="view-stop" hidden>
+      <div id="stop-body"></div>
+    </section>
   </main>
+
+  <nav class="bs-tabs" id="tabs" aria-label="Bus">
+    <a href="#saved" data-view="saved"><span aria-hidden="true">★</span>My stops</a>
+    <a href="#nearby" data-view="nearby"><span aria-hidden="true">📍</span>Nearby</a>
+    <a href="#search" data-view="search"><span aria-hidden="true">🔍</span>Search</a>
+  </nav>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
