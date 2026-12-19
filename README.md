@@ -122,11 +122,15 @@ A day-by-day itinerary and a packing list for each trip.
 Live bus arrival times in Singapore.
 
 - **Three tabs at the bottom:** **My stops**, **Nearby** (finds you when opened, stops within 1.5 km) and **Search**
-  (name, road or 5-digit code). Each lists stops with their soonest bus.
-- **A stop's own screen:** tap a stop for every service: the minutes to its next bus in large type and the two
-  after it small, where it's going, "Full" when the next bus is packed, and greyed times when a bus isn't tracked
-  live. ☆ in the title bar saves it to My stops. Back (or the phone's back gesture) returns to the list you came
-  from. Times count down and refresh every 30 seconds for what's on screen.
+  (name, road or 5-digit code).
+- **My stops** fold open in place, one at a time (the open one is remembered). A folded stop shows its favourite buses
+  with their times, or else its soonest bus.
+- **Favourite buses:** ☆ next to any bus at a stop makes it a favourite there (saving the stop if needed); favourites
+  come first when the stop is open and always show when it's folded.
+- **Each bus** shows the minutes to its next arrival in large type and the two after it small, where it's going,
+  "Full" when the next bus is packed, and greyed times when a bus isn't tracked live. A stop from Nearby or Search
+  opens its own screen with ☆ in the title bar to save it; Back (or the phone's back gesture) returns to the list.
+  Times count down and refresh every 30 seconds for what's on screen.
 - **Data:** stops from busrouter.sg's open data (kept for a week, so search and Nearby work offline); arrivals from
   LTA DataMall. LTA's API needs a key and doesn't answer other websites, so by default arrivals come through
   arrivelah, a free public service run by busrouter.sg. For dependable times, deploy `tools/bus-worker.js` as a
