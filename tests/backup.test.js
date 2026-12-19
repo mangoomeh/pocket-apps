@@ -23,9 +23,8 @@ test('a backup restores only Pocket Apps data', async () => {
   file.databases.other = [{ key: 1, value: 1 }];
   const { storage, databases } = readBackup(file);
   assert.deepEqual(Object.keys(storage), ['split-v1', 'trip-v1']);
-  assert.deepEqual(Object.keys(databases), ['sushiro-photos', 'fengshui-plan']);
-  assert.ok(databases['sushiro-photos'][0].value instanceof Blob);
-  assert.match(describeBackup(file), /2 apps, 1 receipt photo, a floor plan\.$/);
+  assert.deepEqual(Object.keys(databases), ['fengshui-plan'], 'receipt photos from the removed reader are skipped');
+  assert.match(describeBackup(file), /2 apps, a floor plan\.$/);
 });
 
 test('other files are refused with a clear message', () => {

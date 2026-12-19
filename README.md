@@ -11,8 +11,8 @@ Live at https://mangoomeh.github.io/pocket-apps/
   reloads into it once it's fully downloaded. An app left open in the background checks when you come back to it,
   and reloads by itself when you return to it, or offers a **Reload** button if you're in the middle of something.
 - **No half-drawn pages:** each app shows a loading skeleton until it has drawn itself (or for 6 seconds at most).
-- **Your data stays on your phone.** **Backup** on the home screen saves everything (including receipt photos and
-  the floor plan) to one file for Files, iCloud Drive or Google Drive, and restores it on a new phone. To keep that
+- **Your data stays on your phone.** **Backup** on the home screen saves everything (including Feng Shui's floor
+  plan) to one file for Files, iCloud Drive or Google Drive, and restores it on a new phone. To keep that
   data safe:
   - The home page shows when the last backup was made, and each app reminds you to make one after two weeks of use
     without a backup, or a month after the last (with a one-tap backup and "Later").
@@ -53,18 +53,6 @@ Counts plates during a meal and works out the bill.
   requires. You can change either rate or set it to 0.
 - **Saved visits:** save each meal with the outlet, the items and the bill, and see this month's visits, plates and spending.
   A saved visit keeps the prices it was charged at.
-- **Receipt check:** snap the receipt, or paste its text from iPhone Live Text or Google Lens. The app reads the total
-  and compares it with what you tracked, for example "The receipt is $2.76 more. Maybe 1 Red plate wasn't counted?".
-  Text recognition runs on the phone with [Tesseract.js](https://tesseract.projectnaptha.com/), which downloads
-  about 10 MB on first use. Nothing is uploaded. If the total is misread you can correct it by hand.
-- **Plate counts from the receipt:** Sushiro receipts list items by price (`$2.3 Sushi 20 $46.00`), so the scan also
-  reads each item. Sushi lines are matched to plate colours and shown next to your counts ("Red: receipt 20 · you
-  19"), and other items (chawanmushi, soup, dishes) are listed. One button fills the meal in from the receipt. The
-  reader is built to cope with common misreads on thermal paper, and it says when some lines couldn't be read,
-  because the items then don't add up to the subtotal. Pasting text from Live Text or Google Lens gives the best
-  results.
-- **Receipt photos:** a compressed copy of each photo is kept with its saved visit in the browser's IndexedDB on that
-  device.
 
 ### 💸 Split (`split/`)
 
@@ -491,8 +479,8 @@ each run replaces. The apps load it from `raw.githubusercontent.com`, so new dat
 - `manifest.webmanifest` in each folder, and `icons/`: what a phone uses when an app is added to the home screen
 - `shared/styles.css`: every app's styles and themes (Sushiro, Windows 95 for Petty Cash, and so on)
 - `shared/ui.js`: helpers every app uses (`$`, `esc`, `toast`, `switchTab`)
-- `petty-cash/`, `sushiro/`, `split/`, `trip/`, `ziwei/`, `calc84/`, `wallets/`, `bazi/`, `fengshui/`, `learnai/`, `godigital/`, `tarot/`, `jobs/`, `lists/`, `spend/`, `palm/`, `bus/`: each app's page and UI script (`sushiro/ocr.js` and `sushiro/photos.js` handle receipts)
-- `src/`: the logic as pure functions (`cash.js`, `sushiro.js`, `split.js`, `trip.js`, `sync.js` (share links and merging), `backup.js`, `receipt.js`, `ti84.js`, `onchain.js`, `bazi.js`, `baziread.js`, `bazimatch.js`, `ziwei.js`, `fengshui.js`, `plangrid.js`, `places.js`, `learnai.js`, `jobs.js`, `interview.js`, `lists.js`, `spend.js`, `palm.js`, `bus.js`, `jobfeed.js`, `compass.js`), with all money in integer cents
+- `petty-cash/`, `sushiro/`, `split/`, `trip/`, `ziwei/`, `calc84/`, `wallets/`, `bazi/`, `fengshui/`, `learnai/`, `godigital/`, `tarot/`, `jobs/`, `lists/`, `spend/`, `palm/`, `bus/`: each app's page and UI script
+- `src/`: the logic as pure functions (`cash.js`, `sushiro.js`, `split.js`, `trip.js`, `sync.js` (share links and merging), `backup.js`, `ti84.js`, `onchain.js`, `bazi.js`, `baziread.js`, `bazimatch.js`, `ziwei.js`, `fengshui.js`, `plangrid.js`, `places.js`, `learnai.js`, `jobs.js`, `interview.js`, `lists.js`, `spend.js`, `palm.js`, `bus.js`, `jobfeed.js`, `compass.js`), with all money in integer cents
 - `tests/`: unit tests for `src/`, plus checks that the offline and install files are complete
 - `tools/`: `build-sw.js` (offline file list) and `build-pwa.py` (icons and manifests)
 

@@ -3,7 +3,7 @@
 // The file list and VERSION are written by tools/build-sw.js (`npm run sw`); don't edit them by hand.
 
 // <files>
-const VERSION = "4d120d25d7d5";
+const VERSION = "30239c20f361";
 const FILES = [
   "./",
   "petty-cash/",
@@ -50,7 +50,6 @@ const FILES = [
   "src/places.js",
   "src/plangrid.js",
   "src/prices.js",
-  "src/receipt.js",
   "src/solana.js",
   "src/spend.js",
   "src/split.js",
@@ -105,8 +104,6 @@ const FILES = [
   "sushiro/fonts/mplus-rounded-700.woff2",
   "sushiro/fonts/mplus-rounded-800.woff2",
   "sushiro/manifest.webmanifest",
-  "sushiro/ocr.js",
-  "sushiro/photos.js",
   "split/app.js",
   "split/manifest.webmanifest",
   "trip/app.js",

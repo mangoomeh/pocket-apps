@@ -1,5 +1,5 @@
 // Backup file format for everything the apps save on a phone: the browser storage keys
-// below, and the photo and floor plan databases. Blobs (photos) are stored as base64
+// below, and the floor plan database. Blobs (pictures) are stored as base64
 // so the backup is one plain JSON file.
 
 export const STORAGE_KEYS = [
@@ -11,8 +11,8 @@ export const STORAGE_KEYS = [
 export const CACHE_KEYS = ['split-rates', 'pocket-last-backup', 'pocket-first-seen', 'pocket-backup-snooze', 'jobs-feed', 'jobs-feed-seen', 'bus-stops'];
 
 // Each database exactly as its app opens it, so restoring never creates a mismatched one.
+// (Older backups may also hold 'sushiro-photos', from Sushiro's removed receipt reader; it's ignored.)
 export const DATABASES = [
-  { name: 'sushiro-photos', store: 'receipts' },
   { name: 'fengshui-plan', store: 'plans' },
 ];
 
@@ -70,9 +70,7 @@ export function readBackup(data) {
 // A one-line description of what's in a backup, for the confirm message.
 export function describeBackup(data) {
   const apps = new Set(Object.keys(data.storage || {}).filter((k) => STORAGE_KEYS.includes(k)).map((k) => k.replace(/-(v1|theme)$/, '')));
-  const photos = (data.databases?.['sushiro-photos'] || []).length;
   const parts = [`${apps.size} app${apps.size === 1 ? '' : 's'}`];
-  if (photos) parts.push(`${photos} receipt photo${photos === 1 ? '' : 's'}`);
   if ((data.databases?.['fengshui-plan'] || []).length) parts.push('a floor plan');
   const when = data.savedAt ? new Date(data.savedAt).toLocaleString('en-SG', { dateStyle: 'medium', timeStyle: 'short' }) : 'an unknown date';
   return `Saved ${when}: ${parts.join(', ')}.`;
