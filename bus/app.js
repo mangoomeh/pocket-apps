@@ -3,18 +3,17 @@ import { holdReady } from '../shared/pwa.js';
 import {
   STOPS_URL, parseStops, searchStops, nearestStops, distanceText, parseArrivals, arrivalsUrl,
 } from '../src/bus.js';
-import { $, esc, toast } from '../shared/ui.js';
+import { $, esc, switchTab, toast } from '../shared/ui.js';
 
-// Three tabs at the bottom: My stops, Nearby and Search. My stops fold open in place (one at a
-// time); each shows its favourite buses even when folded, or else its soonest bus. A stop from
-// Nearby or Search opens its own screen (#stop=83139), where Back and the phone's back gesture
-// return to the list. On any stop, ☆ next to a bus makes it a favourite (saving the stop).
+// The same layout as the other apps: the header, tabs (My stops, Nearby, Search) and cards.
+// Every list works one way: tap a stop to fold it open in place, one at a time. ☆ next to a
+// bus makes it a favourite at that stop (saving the stop); a folded saved stop shows its
+// favourites with their times, or else its soonest bus.
 
 const STORAGE_KEY = 'bus-v1';
 const STOPS_KEY = 'bus-stops'; // the stop list, kept for a week (and for offline)
 const REFRESH_MS = 30000;
 const WEEK = 7 * 864e5;
-const LISTS = ['saved', 'nearby', 'search'];
 
 function load() {
   try {
@@ -40,11 +39,11 @@ const state = load();
 
 let stops = [];
 let byCode = new Map();
-let view = 'saved';
-let stopCode = null; // on the stop screen
-let lastList = 'saved'; // the list the stop was opened from
-let openedInApp = false; // so Back can go back rather than leave
+let tab = 'saved';
 let nearby = null; // { list, at }
+// The open stop in each list. My stops' is remembered between visits; the others aren't.
+const openIn = { saved: state.open, nearby: null, search: null };
+const setOpen = (list, code) => { openIn[list] = code; if (list === 'saved') { state.open = code; save(); } };
 const arrivals = new Map(); // code → { services, at, error, loading }
 
 // ---- Data ------------------------------------------------------------------------------------
@@ -75,21 +74,6 @@ const savedStop = (code) => state.saved.find((s) => s.code === code);
 const isSaved = (code) => !!savedStop(code);
 const favsAt = (code) => savedStop(code)?.favs || [];
 const isFav = (code, no) => favsAt(code).includes(no);
-
-// Stars a bus at a stop (saving the stop if needed), or un-stars it.
-function toggleFav(code, no) {
-  let entry = savedStop(code);
-  if (!entry) { entry = { code, favs: [] }; state.saved.push(entry); toast(`Saved ${stopName(code)} to My stops`); }
-  entry.favs = entry.favs.includes(no) ? entry.favs.filter((n) => n !== no) : [...entry.favs, no];
-  save();
-}
-
-// Favourites first (in the order you starred them), then the rest by number.
-function orderServices(code, services) {
-  const favs = favsAt(code);
-  return [...services.filter((sv) => favs.includes(sv.no)).sort((a, b) => favs.indexOf(a.no) - favs.indexOf(b.no)),
-    ...services.filter((sv) => !favs.includes(sv.no))];
-}
 const minsTo = (b) => Math.max(0, Math.floor((b.at - Date.now()) / 60000));
 
 async function fetchArrivals(code) {
@@ -103,119 +87,73 @@ async function fetchArrivals(code) {
   } catch (e) {
     arrivals.set(code, { ...entry, loading: false, error: e.message || 'failed' });
   }
-  updateFor(code);
+  redrawStop(code);
 }
 
-// Only what's on screen is fetched and refreshed.
+// Only what's on screen is fetched and refreshed: every saved stop, every nearby stop, and the
+// open search result.
 function visibleCodes() {
-  if (view === 'stop') return stopCode ? [stopCode] : [];
-  if (view === 'saved') return state.saved.map((s) => s.code);
-  if (view === 'nearby') return (nearby?.list || []).map((s) => s.code);
-  return [];
+  if (tab === 'saved') return state.saved.map((s) => s.code);
+  if (tab === 'nearby') return (nearby?.list || []).map((s) => s.code);
+  return openIn.search && document.querySelector(`#search-list [data-code="${CSS.escape(openIn.search)}"]`) ? [openIn.search] : [];
 }
 const refreshVisible = () => visibleCodes().forEach(fetchArrivals);
 
-// ---- Lists ----------------------------------------------------------------------------------
+// ---- Saving and favourites ------------------------------------------------------------------------
 
-// The soonest bus at a stop, for list rows: "2 · Now", "10 · 3 min".
+function saveStop(code) {
+  if (!isSaved(code)) state.saved.push({ code, favs: [] });
+  save();
+}
+
+function removeStop(code) {
+  state.saved = state.saved.filter((s) => s.code !== code);
+  save();
+}
+
+// Stars a bus at a stop (saving the stop if needed), or un-stars it.
+function toggleFav(code, no) {
+  if (!isSaved(code)) { saveStop(code); toast(`Saved ${stopName(code)} to My stops`); }
+  const entry = savedStop(code);
+  entry.favs = entry.favs.includes(no) ? entry.favs.filter((n) => n !== no) : [...entry.favs, no];
+  save();
+}
+
+// Favourites first (in the order starred), then the rest by number.
+function orderServices(code, services) {
+  const favs = favsAt(code);
+  return [...services.filter((sv) => favs.includes(sv.no)).sort((a, b) => favs.indexOf(a.no) - favs.indexOf(b.no)),
+    ...services.filter((sv) => !favs.includes(sv.no))];
+}
+
+// ---- One stop, folded or open ---------------------------------------------------------------------
+
+// The soonest bus, for a folded stop without favourites: "10 Now", "2 3 min".
 function soonest(code) {
   const a = arrivals.get(code);
-  if (!a?.services) return a?.error ? '<span class="bs-soon bs-dim">–</span>' : '<span class="bs-soon bs-dim">…</span>';
+  if (!a) return '';
+  if (!a.services) return a.error ? '<span class="bs-soon bs-dim">–</span>' : '<span class="bs-soon bs-dim">…</span>';
   const first = a.services.filter((s) => s.buses[0]).sort((x, y) => x.buses[0].at - y.buses[0].at)[0];
   if (!first) return '<span class="bs-soon bs-dim">No buses</span>';
   const m = minsTo(first.buses[0]);
   return `<span class="bs-soon"><b>${esc(first.no)}</b>${m ? `${m} min` : 'Now'}</span>`;
 }
 
-function stopRow(s, { arrivals: withTimes = true } = {}) {
-  const meta = [s.road, s.code, s.metres != null ? distanceText(s.metres) : ''].filter(Boolean).join(' · ');
-  return `<li><a class="bs-row" href="#stop=${esc(s.code)}" data-code="${esc(s.code)}">
-    <span class="bs-name"><b>${esc(s.name)}</b><small>${esc(meta)}</small></span>
-    ${withTimes ? soonest(s.code) : (isSaved(s.code) ? '<span class="bs-soon bs-saved">★</span>' : '')}
-    <span class="bs-chev" aria-hidden="true"></span></a></li>`;
-}
-
-// A favourite bus on a folded stop: number, where it's going, next bus large, the two after small.
+// A favourite on a folded stop: number, where it's going, next bus large, the two after small.
 function favLine(code, no) {
-  const sv = arrivals.get(code)?.services?.find((x) => x.no === no);
+  const a = arrivals.get(code);
+  const sv = a?.services?.find((x) => x.no === no);
   const [next, ...later] = sv?.buses || [];
   const dest = sv?.buses.find((b) => b.dest)?.dest;
   const m = next ? minsTo(next) : null;
+  const time = !a?.services ? '<span class="bs-dim">…</span>'
+    : next ? (m ? `<b>${m}</b> min` : '<b class="bs-now">Now</b>') : '<span class="bs-dim">Not running</span>';
   return `<span class="bs-fav">
     <span class="bs-fav-no">${esc(no)}</span>
     <span class="bs-fav-dest">${dest ? esc(stopName(dest)) : ''}</span>
-    <span class="bs-fav-eta${next && !next.live ? ' bs-dim' : ''}">${!arrivals.get(code)?.services ? '<span class="bs-dim">…</span>' : next ? (m ? `<b>${m}</b> min` : '<b class="bs-now">Now</b>') : '<span class="bs-dim">Not running</span>'}${later.length ? `<small>, ${later.map(minsTo).join(', ')}</small>` : ''}</span>
+    <span class="bs-fav-eta${next && !next.live ? ' bs-dim' : ''}">${time}${later.length ? `<small>, ${later.map(minsTo).join(', ')}</small>` : ''}</span>
   </span>`;
 }
-
-function savedItem(code) {
-  const s = byCode.get(code) || { code, name: `Stop ${code}`, road: '' };
-  const open = state.open === code;
-  const favs = favsAt(code);
-  const meta = [s.road, code].filter(Boolean).join(' · ');
-  const head = `<button type="button" class="bs-row bs-acc-head" data-toggle="${esc(code)}" aria-expanded="${open}">
-      <span class="bs-acc-top"><span class="bs-name"><b>${esc(s.name)}</b><small>${esc(meta)}</small></span>
-        ${!open && !favs.length ? soonest(code) : ''}<span class="bs-chev" aria-hidden="true"></span></span>
-      ${!open && favs.length ? `<span class="bs-favs">${favs.map((no) => favLine(code, no)).join('')}</span>` : ''}
-    </button>`;
-  return `<li class="bs-acc${open ? ' open' : ''}" data-code="${esc(code)}">${head}${open ? `<div class="bs-acc-body">${stopBody(code)}
-    <div class="bs-acc-foot"><button type="button" class="bs-link" data-unsave="${esc(code)}">Remove stop</button></div></div>` : ''}</li>`;
-}
-
-function renderSaved() {
-  $('saved-list').innerHTML = state.saved.map(({ code }) => savedItem(code)).join('');
-  $('saved-list').hidden = !state.saved.length;
-  $('saved-empty').hidden = state.saved.length > 0;
-}
-
-function renderSavedItem(code) {
-  const el = document.querySelector(`#saved-list .bs-acc[data-code="${CSS.escape(code)}"]`);
-  if (el) el.outerHTML = savedItem(code);
-}
-
-function toggleOpen(code) {
-  state.open = state.open === code ? null : code;
-  save();
-  renderSaved();
-  if (state.open) {
-    fetchArrivals(code);
-    const el = document.querySelector(`#saved-list .bs-acc[data-code="${CSS.escape(code)}"]`);
-    el?.classList.add('appear');
-    requestAnimationFrame(() => el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
-  }
-}
-
-function renderNearby() {
-  $('nearby-list').innerHTML = (nearby?.list || []).map((s) => stopRow(s)).join('');
-  $('nearby-list').hidden = !nearby?.list?.length;
-}
-
-function findNearby() {
-  if (!navigator.geolocation) { $('nearby-note').textContent = 'This browser can’t find your location. Try Search.'; return; }
-  $('nearby-note').textContent = nearby ? '' : 'Finding stops near you…';
-  navigator.geolocation.getCurrentPosition(
-    (pos) => {
-      nearby = { at: Date.now(), list: nearestStops(stops, { lat: pos.coords.latitude, lng: pos.coords.longitude }, 10) };
-      $('nearby-note').textContent = nearby.list.length ? '' : 'No bus stops within 1.5 km.';
-      renderNearby();
-      if (view === 'nearby') refreshVisible();
-    },
-    (err) => {
-      $('nearby-note').textContent = err.code === 1 ? 'Location is off for this site. Allow it in your browser settings, or use Search.' : 'Couldn’t find your location. Try again, or use Search.';
-    },
-    { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },
-  );
-}
-
-function renderSearch() {
-  const q = $('q').value;
-  const list = q.trim() ? searchStops(stops, q, 30) : [];
-  $('search-note').textContent = !q.trim() ? '' : !stops.length ? 'Loading bus stops…' : list.length ? '' : 'No stops match.';
-  $('search-list').innerHTML = list.map((s) => stopRow(s, { arrivals: false })).join('');
-  $('search-list').hidden = !list.length;
-}
-
-// ---- A stop's screen ---------------------------------------------------------------------------
 
 function serviceRow(code, sv) {
   const fav = isFav(code, sv.no);
@@ -224,7 +162,7 @@ function serviceRow(code, sv) {
   const m = next ? minsTo(next) : null;
   const laterText = later.map((b) => `<span class="${b.live ? '' : 'bs-dim'}">${minsTo(b)}</span>`).join(', ');
   return `<li class="bs-svc${fav ? ' bs-is-fav' : ''}">
-    <button type="button" class="bs-star" data-fav="${esc(sv.no)}" data-stop="${esc(code)}" aria-pressed="${fav}" aria-label="${fav ? `Unfavourite ${esc(sv.no)}` : `Favourite ${esc(sv.no)}`}">${fav ? '★' : '☆'}</button>
+    <button type="button" class="bs-star" data-fav="${esc(sv.no)}" data-stop="${esc(code)}" aria-pressed="${fav}" aria-label="${fav ? 'Unfavourite' : 'Favourite'} bus ${esc(sv.no)}">${fav ? '★' : '☆'}</button>
     <span class="bs-svc-no">${esc(sv.no)}</span>
     <span class="bs-svc-dest">${dest ? esc(stopName(dest)) : ''}${next?.load === 'LSD' ? ' <em class="bs-full">Full</em>' : ''}</span>
     <span class="bs-svc-eta${next && !next.live ? ' bs-dim' : ''}">${next ? (m ? `<b>${m}</b><small>min</small>` : '<b class="bs-now">Now</b>') : '<span class="bs-dim">–</span>'}</span>
@@ -235,116 +173,149 @@ function serviceRow(code, sv) {
 function stopBody(code) {
   const a = arrivals.get(code);
   let body;
-  if (!a || (a.loading && !a.services)) body = '<p class="bs-note">Getting times…</p>';
+  if (!a || (a.loading && !a.services)) body = '<p class="bs-msg">Getting times…</p>';
   else if (a.error && !a.services) {
-    body = `<p class="bs-note">Couldn’t get arrival times. ${state.server ? 'Check your server under My stops › Data source.' : 'The free public service may be down; see My stops › Data source.'}</p>`;
-  } else if (!a.services.length) body = '<p class="bs-note">No buses due. Services may have ended for the night.</p>';
+    body = `<p class="bs-msg">Couldn’t get arrival times. ${state.server ? 'Check your server under My stops › Data source.' : 'The free public service may be down; see My stops › Data source.'}</p>`;
+  } else if (!a.services.length) body = '<p class="bs-msg">No buses due. Services may have ended for the night.</p>';
   else body = `<ul class="bs-svcs">${orderServices(code, a.services).map((sv) => serviceRow(code, sv)).join('')}</ul>`;
   const ago = a?.at ? Math.round((Date.now() - a.at) / 1000) : null;
-  const status = a?.error && a.services ? 'Couldn’t refresh' : ago != null ? `Updated ${ago < 10 ? 'just now' : ago < 60 ? `${ago}s ago` : `${Math.floor(ago / 60)} min ago`} · refreshes every 30 s` : '';
-  return `${body}${status ? `<p class="bs-updated">${status}</p>` : ''}`;
+  const status = a?.error && a.services ? 'Couldn’t refresh' : ago != null ? `Updated ${ago < 10 ? 'just now' : ago < 60 ? `${ago}s ago` : `${Math.floor(ago / 60)} min ago`}` : '';
+  const action = isSaved(code)
+    ? `<button type="button" class="text-btn bs-remove" data-unsave="${esc(code)}">Remove stop</button>`
+    : `<button type="button" class="text-btn" data-save="${esc(code)}">☆ Save stop</button>`;
+  return `${body}<div class="bs-foot">${action}<span>${status}</span></div>`;
 }
 
-function renderStop() {
-  $('stop-body').innerHTML = `<div class="bs-list bs-stop-card">${stopBody(stopCode)}</div>`;
+function stopItem(code, { metres, list = 'saved' } = {}) {
+  const s = byCode.get(code) || { code, name: `Stop ${code}`, road: '' };
+  const open = openIn[list] === code;
+  const favs = favsAt(code);
+  const meta = [s.road, code, metres != null ? distanceText(metres) : ''].filter(Boolean).join(' · ');
+  const showFavs = !open && favs.length;
+  return `<li class="bs-acc${open ? ' open' : ''}" data-code="${esc(code)}"${metres != null ? ` data-metres="${Math.round(metres)}"` : ''}>
+    <button type="button" class="bs-head" data-toggle="${esc(code)}" aria-expanded="${open}">
+      <span class="bs-head-top"><span class="bs-name"><b>${esc(s.name)}</b><small>${esc(meta)}</small></span>
+        ${!open && !favs.length ? soonest(code) : ''}<span class="bs-chev" aria-hidden="true"></span></span>
+      ${showFavs ? `<span class="bs-favs">${favs.map((no) => favLine(code, no)).join('')}</span>` : ''}
+    </button>
+    ${open ? `<div class="bs-body">${stopBody(code)}</div>` : ''}
+  </li>`;
 }
 
-function renderSaveButton() {
-  const saved = isSaved(stopCode);
-  $('save').textContent = saved ? '★' : '☆';
-  $('save').setAttribute('aria-pressed', String(saved));
-  $('save').setAttribute('aria-label', saved ? 'Remove from my stops' : 'Save to my stops');
+// Redraws a stop wherever it's listed (it can be in My stops and in Nearby at once).
+function redrawStop(code) {
+  document.querySelectorAll(`.bs-acc[data-code="${CSS.escape(code)}"]`).forEach((el) => {
+    const metres = el.dataset.metres ? Number(el.dataset.metres) : undefined;
+    const list = el.closest('[data-panel]')?.dataset.panel || 'saved';
+    const wasNew = el.classList.contains('appear');
+    const holder = document.createElement('ul');
+    holder.innerHTML = stopItem(code, { metres, list });
+    const fresh = holder.firstElementChild;
+    if (wasNew) fresh.classList.add('appear');
+    el.replaceWith(fresh);
+  });
 }
 
-// After new arrivals: redraw whatever shows that stop.
-function updateFor(code) {
-  if (view === 'stop' && code === stopCode) renderStop();
-  if (view === 'saved') renderSavedItem(code);
-  if (view === 'nearby') {
-    document.querySelectorAll(`.bs-row[data-code="${CSS.escape(code)}"] .bs-soon`).forEach((el) => { el.outerHTML = soonest(code); });
+// Opens a stop and folds the rest; tapping the open stop folds it.
+function toggleOpen(code) {
+  setOpen(tab, openIn[tab] === code ? null : code);
+  renderList(tab);
+  if (openIn[tab]) {
+    fetchArrivals(code);
+    const el = document.querySelector(`[data-panel="${tab}"] .bs-acc[data-code="${CSS.escape(code)}"]`);
+    el?.classList.add('appear');
+    requestAnimationFrame(() => el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
   }
 }
 
-// ---- Screens -------------------------------------------------------------------------------------
+// ---- Tabs ------------------------------------------------------------------------------------------
 
-const TITLES = { saved: 'My stops', nearby: 'Nearby', search: 'Search' };
+function renderHeader() {
+  const n = state.saved.length;
+  $('subline').textContent = n ? `${n} saved stop${n === 1 ? '' : 's'} · updates every 30 s` : 'Live times for the stops you use';
+}
 
-function route() {
-  const h = location.hash.slice(1);
-  const m = h.match(/^stop=(\d{5})$/);
-  if (m) { view = 'stop'; stopCode = m[1]; } else { view = LISTS.includes(h) ? h : 'saved'; stopCode = null; lastList = view; }
-  for (const v of [...LISTS, 'stop']) $(`view-${v}`).hidden = v !== view;
-  document.querySelectorAll('#tabs a').forEach((a) => a.setAttribute('aria-current', String(a.dataset.view === (view === 'stop' ? lastList : view))));
-  const s = stopCode && byCode.get(stopCode);
-  $('title').textContent = view === 'stop' ? (s?.name || `Stop ${stopCode}`) : TITLES[view];
-  $('subtitle').hidden = view !== 'stop';
-  $('subtitle').textContent = view === 'stop' ? [s?.road, stopCode].filter(Boolean).join(' · ') : '';
-  $('save').hidden = view !== 'stop';
-  const back = $('back');
-  back.href = view === 'stop' ? `#${lastList}` : '../';
-  back.setAttribute('aria-label', view === 'stop' ? `Back to ${TITLES[lastList]}` : 'Back to apps');
-  document.title = view === 'stop' ? `${s?.name || stopCode} · Bus` : 'Bus';
-  if (view === 'saved') renderSaved();
-  if (view === 'nearby') { renderNearby(); if (!nearby || Date.now() - nearby.at > 120000) findNearby(); }
-  if (view === 'search') { renderSearch(); setTimeout(() => $('q').focus(), 50); }
-  if (view === 'stop') { renderSaveButton(); renderStop(); }
-  window.scrollTo(0, 0);
+function renderList(which) {
+  if (which === 'saved') {
+    $('saved-list').innerHTML = state.saved.map(({ code }) => stopItem(code)).join('');
+    $('saved-card').hidden = !state.saved.length;
+    $('saved-empty').hidden = state.saved.length > 0;
+  } else if (which === 'nearby') {
+    $('nearby-list').innerHTML = (nearby?.list || []).map((s) => stopItem(s.code, { metres: s.metres, list: 'nearby' })).join('');
+    $('nearby-card').hidden = !nearby?.list?.length;
+  } else {
+    const q = $('q').value;
+    const list = q.trim() ? searchStops(stops, q, 30) : [];
+    $('search-note').textContent = !q.trim() ? '' : !stops.length ? 'Loading bus stops…' : list.length ? '' : 'No stops match.';
+    $('search-list').innerHTML = list.map((s) => stopItem(s.code, { list: 'search' })).join('');
+    $('search-card').hidden = !list.length;
+  }
+  renderHeader();
+}
+
+function findNearby() {
+  $('nearby-again-row').hidden = true;
+  if (!navigator.geolocation) { $('nearby-note').textContent = 'This browser can’t find your location. Try Search.'; return; }
+  $('nearby-note').textContent = 'Finding stops near you…';
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      nearby = { at: Date.now(), list: nearestStops(stops, { lat: pos.coords.latitude, lng: pos.coords.longitude }, 10) };
+      $('nearby-note').textContent = nearby.list.length ? 'Stops within 1.5 km, nearest first.' : 'No bus stops within 1.5 km.';
+      $('nearby-again-row').hidden = false;
+      renderList('nearby');
+      if (tab === 'nearby') refreshVisible();
+    },
+    (err) => {
+      $('nearby-note').textContent = err.code === 1 ? 'Location is off for this site. Allow it in your browser settings, or use Search.' : 'Couldn’t find your location. Try again, or use Search.';
+      $('nearby-again-row').hidden = false;
+    },
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },
+  );
+}
+
+function showTab(name) {
+  tab = name;
+  switchTab(name);
+  renderList(name);
+  if (name === 'nearby' && (!nearby || Date.now() - nearby.at > 120000)) findNearby();
+  if (name === 'search') setTimeout(() => $('q').focus(), 50);
   refreshVisible();
 }
 
-// Tabs swap lists in place (no history steps); opening a stop is a step Back returns from.
-$('tabs').addEventListener('click', (e) => {
-  const a = e.target.closest('a[data-view]');
-  if (!a) return;
-  e.preventDefault();
-  history.replaceState(null, '', `#${a.dataset.view}`);
-  route();
-});
+document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+// ---- Taps ------------------------------------------------------------------------------------------
 
 document.addEventListener('click', (e) => {
   const star = e.target.closest('[data-fav]');
   if (star) {
     toggleFav(star.dataset.stop, star.dataset.fav);
-    if (view === 'saved') renderSavedItem(star.dataset.stop);
-    else { renderStop(); renderSaveButton(); }
+    redrawStop(star.dataset.stop);
     return;
   }
   const toggle = e.target.closest('[data-toggle]');
   if (toggle) { toggleOpen(toggle.dataset.toggle); return; }
-  const unsave = e.target.closest('[data-unsave]');
-  if (unsave) {
-    const code = unsave.dataset.unsave;
-    state.saved = state.saved.filter((x) => x.code !== code);
-    if (state.open === code) state.open = null;
-    save();
-    renderSaved();
-    toast(`Removed ${stopName(code)}`);
+  const add = e.target.closest('[data-save]');
+  if (add) {
+    saveStop(add.dataset.save);
+    redrawStop(add.dataset.save);
+    renderHeader();
+    toast(`Saved ${stopName(add.dataset.save)} to My stops`);
     return;
   }
-  const row = e.target.closest('a.bs-row');
-  if (row) { openedInApp = true; return; } // the link changes the hash; hashchange routes
-  if (e.target.closest('#back') && view === 'stop') {
-    e.preventDefault();
-    if (openedInApp) history.back();
-    else { history.replaceState(null, '', `#${lastList}`); route(); }
+  const remove = e.target.closest('[data-unsave]');
+  if (remove) {
+    const code = remove.dataset.unsave;
+    removeStop(code);
+    if (tab === 'saved' && openIn.saved === code) setOpen('saved', null);
+    renderList(tab);
+    toast(`Removed ${stopName(code)}`);
   }
 });
 
-$('save').addEventListener('click', () => {
-  if (!stopCode) return;
-  if (isSaved(stopCode)) {
-    state.saved = state.saved.filter((s) => s.code !== stopCode);
-    toast('Removed from My stops');
-  } else {
-    state.saved.push({ code: stopCode, favs: [] });
-    toast('Saved to My stops');
-  }
-  save();
-  renderSaveButton();
-});
-
-$('q').addEventListener('input', renderSearch);
+$('q').addEventListener('input', () => renderList('search'));
 $('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
+$('nearby-again').addEventListener('click', findNearby);
 
 $('server').value = state.server;
 $('server-test').addEventListener('click', async () => {
@@ -369,18 +340,16 @@ $('server-test').addEventListener('click', async () => {
   }
 });
 
-window.addEventListener('hashchange', route);
-
 // Times count down every 15 seconds; what's on screen refreshes every 30 seconds.
 setInterval(() => {
   if (document.hidden) return;
-  visibleCodes().forEach(updateFor);
+  visibleCodes().forEach(redrawStop);
 }, 15000);
 setInterval(() => { if (!document.hidden) refreshVisible(); }, REFRESH_MS);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshVisible(); });
 
 const ready = holdReady();
 loadStops().finally(() => {
-  route();
+  showTab('saved');
   ready();
 });
