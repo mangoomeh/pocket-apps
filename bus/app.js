@@ -13,9 +13,9 @@ const WEEK = 7 * 864e5;
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (s && Array.isArray(s.saved)) return { server: '', ...s };
+    if (s && Array.isArray(s.saved)) return { server: '', open: null, ...s };
   } catch { /* storage unavailable or corrupt: start fresh */ }
-  return { saved: [], server: '' };
+  return { saved: [], server: '', open: null };
 }
 
 function save() {
@@ -88,9 +88,32 @@ function busCell(b) {
   </span>`;
 }
 
-function stopCardHtml(code, { distance } = {}) {
+const minsTo = (b) => Math.max(0, Math.floor((b.at - Date.now()) / 60000));
+
+// The soonest three services, for a closed stop's header: "10 Arr · 2 3m · 851e 21m".
+function previewHtml(a) {
+  if (!a?.services?.length) return a?.error ? '<span class="bs-peek-note">Times unavailable</span>' : '';
+  const next = a.services.filter((sv) => sv.buses[0]).sort((x, y) => x.buses[0].at - y.buses[0].at).slice(0, 3);
+  return next.map((sv) => {
+    const m = minsTo(sv.buses[0]);
+    return `<span class="bs-peek"><b>${esc(sv.no)}</b>${m ? `${m}<small>m</small>` : 'Arr'}</span>`;
+  }).join('');
+}
+
+function stopCardHtml(code, { distance, temporary = false } = {}) {
   const s = byCode.get(code);
   const a = arrivals.get(code);
+  const open = state.open === code;
+  const head = `<div class="bs-stop-head">
+      <button type="button" class="bs-toggle" data-toggle="${esc(code)}" aria-expanded="${open}" aria-controls="stop-${esc(code)}">
+        <span class="bs-stop-name"><b>${esc(s?.name || `Stop ${code}`)}</b><small>${esc([s?.road, code, distance != null ? distanceText(distance) : ''].filter(Boolean).join(' · '))}</small>
+          ${open ? '' : `<span class="bs-peeks">${previewHtml(a)}</span>`}</span>
+        <span class="bs-chev" aria-hidden="true"></span>
+      </button>
+      <button type="button" class="bs-star" data-star="${esc(code)}" aria-pressed="${isSaved(code)}" aria-label="${isSaved(code) ? 'Remove from my stops' : 'Save to my stops'}">${isSaved(code) ? '★' : '☆'}</button>
+      ${temporary ? `<button type="button" class="bs-close" data-close="${esc(code)}" aria-label="Close this stop">×</button>` : ''}
+    </div>`;
+  if (!open) return `<div class="card bs-stop closed" data-stop="${esc(code)}">${head}</div>`;
   let body;
   if (!a || (a.loading && !a.services)) body = '<p class="bs-msg">Getting times…</p>';
   else if (a.error && !a.services) {
@@ -107,20 +130,17 @@ function stopCardHtml(code, { distance } = {}) {
     }).join('')}</ul>`;
   }
   const ago = a?.at ? Math.round((Date.now() - a.at) / 1000) : null;
-  return `<div class="card bs-stop" data-stop="${esc(code)}">
-    <div class="bs-stop-head">
-      <div class="bs-stop-name"><b>${esc(s?.name || `Stop ${code}`)}</b><small>${esc([s?.road, code, distance != null ? distanceText(distance) : ''].filter(Boolean).join(' · '))}</small></div>
-      <button type="button" class="bs-star" data-star="${esc(code)}" aria-pressed="${isSaved(code)}" aria-label="${isSaved(code) ? 'Remove from my stops' : 'Save to my stops'}">${isSaved(code) ? '★' : '☆'}</button>
-    </div>
-    ${body}
+  return `<div class="card bs-stop open" data-stop="${esc(code)}">
+    ${head}
+    <div class="bs-stop-body" id="stop-${esc(code)}">${body}
     <div class="bs-stop-foot">${a?.error && a.services ? '<span class="bad">Couldn’t refresh · </span>' : ''}${ago != null ? `Updated ${ago < 10 ? 'just now' : `${ago}s ago`}` : ''}<button type="button" class="text-btn" data-refresh="${esc(code)}">↻ Refresh</button></div>
+    </div>
   </div>`;
 }
 
 function renderStopCard(code) {
   document.querySelectorAll(`.bs-stop[data-stop="${CSS.escape(code)}"]`).forEach((el) => {
-    const dist = el.dataset.distance ? Number(el.dataset.distance) : undefined;
-    el.outerHTML = stopCardHtml(code, { distance: dist });
+    el.outerHTML = stopCardHtml(code, { temporary: !isSaved(code) });
   });
 }
 
@@ -132,8 +152,26 @@ function renderMine() {
   $('subline').textContent = state.saved.length ? `${state.saved.length} saved stop${state.saved.length === 1 ? '' : 's'} · refreshes every 30 s` : 'Live times for the stops you use';
 }
 
+// A stop picked from search or Nearby that isn't saved: shown above My stops until closed.
 function renderOpen() {
-  $('open-stop').innerHTML = openCode && !isSaved(openCode) ? stopCardHtml(openCode) : '';
+  $('open-stop').innerHTML = openCode && !isSaved(openCode) ? stopCardHtml(openCode, { temporary: true }) : '';
+}
+
+// Opens one stop and closes the rest (or closes it, if it was the open one).
+function toggleStop(code) {
+  const opening = state.open !== code;
+  state.open = opening ? code : null;
+  // A picked stop that isn't saved goes away when you move on to another.
+  if (opening && openCode && openCode !== code && !isSaved(openCode)) openCode = null;
+  save();
+  renderOpen();
+  renderMine();
+  if (opening) {
+    fetchArrivals(code);
+    const card = document.querySelector(`.bs-stop[data-stop="${CSS.escape(code)}"]`);
+    card?.classList.add('just-opened');
+    requestAnimationFrame(() => card?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+  }
 }
 
 function findStatus(text) {
@@ -197,12 +235,23 @@ $('near').addEventListener('click', () => {
 document.addEventListener('click', (e) => {
   const open = e.target.closest('[data-open]');
   if (open) {
-    openCode = open.dataset.open;
+    const code = open.dataset.open;
     $('q').value = '';
     nearby = null;
-    render();
-    fetchArrivals(openCode);
-    $('open-stop').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    renderResults();
+    if (!isSaved(code)) openCode = code;
+    state.open = null; // so toggleStop opens it
+    toggleStop(code);
+    return;
+  }
+  const toggle = e.target.closest('[data-toggle]');
+  if (toggle) { toggleStop(toggle.dataset.toggle); return; }
+  const close = e.target.closest('[data-close]');
+  if (close) {
+    if (openCode === close.dataset.close) openCode = null;
+    if (state.open === close.dataset.close) state.open = null;
+    save();
+    renderOpen();
     return;
   }
   const star = e.target.closest('[data-star]');
@@ -210,10 +259,11 @@ document.addEventListener('click', (e) => {
     const code = star.dataset.star;
     if (isSaved(code)) {
       state.saved = state.saved.filter((s) => s.code !== code);
+      if (state.open === code) state.open = null;
       toast(`Removed ${stopName(code)}`);
     } else {
       state.saved.push({ code });
-      if (openCode === code) openCode = null;
+      if (openCode === code) openCode = null; // it moves into My stops, still open
       toast(`Saved ${stopName(code)}`);
     }
     save();
