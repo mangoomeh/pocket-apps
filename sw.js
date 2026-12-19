@@ -3,7 +3,7 @@
 // The file list and VERSION are written by tools/build-sw.js (`npm run sw`); don't edit them by hand.
 
 // <files>
-const VERSION = "9bb9578fc82f";
+const VERSION = "4d120d25d7d5";
 const FILES = [
   "./",
   "petty-cash/",
