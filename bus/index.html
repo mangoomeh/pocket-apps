@@ -58,12 +58,27 @@
 
     <section data-panel="search" hidden>
       <div class="card bs-search-card">
-        <input class="jb-search" id="q" type="search" inputmode="search" enterkeyhint="search" placeholder="Stop name, road or 5-digit code" autocomplete="off" aria-label="Search bus stops">
+        <input class="jb-search" id="q" type="search" inputmode="search" enterkeyhint="search" placeholder="Bus number or stop" autocomplete="off" aria-label="Search buses and bus stops">
       </div>
       <p class="hint bs-status" id="search-note" role="status"></p>
-      <div class="card bs-card" id="search-card" hidden><ul class="bs-stops" id="search-list"></ul></div>
+      <div id="bus-results" hidden>
+        <h2 class="bs-heading">Buses</h2>
+        <div class="card bs-card"><ul class="bs-stops" id="bus-list"></ul></div>
+      </div>
+      <div id="stop-results" hidden>
+        <h2 class="bs-heading">Stops</h2>
+        <div class="card bs-card"><ul class="bs-stops" id="search-list"></ul></div>
+      </div>
     </section>
   </main>
+
+  <!-- A bus's stops, from Search or from a stop. -->
+  <dialog class="jb-sheet bs-sheet" id="route" aria-labelledby="route-title">
+    <div class="bs-sheet-in">
+      <div class="jb-sheet-head"><h2 id="route-title">Bus</h2><button type="button" class="text-btn strong" id="route-close">Done</button></div>
+      <div class="jb-sheet-body" id="route-body"></div>
+    </div>
+  </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 

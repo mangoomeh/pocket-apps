@@ -122,3 +122,41 @@ export function arrivalsUrl(code, ownServer = '') {
   u.searchParams.set('id', code);
   return u.toString();
 }
+
+// ---- Services and their routes -------------------------------------------------------------------
+
+export const SERVICES_URL = 'https://data.busrouter.sg/v1/services.min.json';
+
+// { "10": { name, routes: [[stop codes], …] } } → [{ no, name, routes }], in service order. There's
+// one route per direction, or a single one for a loop (it starts and ends at the same stop).
+export function parseServices(data) {
+  if (!data || typeof data !== 'object') return [];
+  return Object.entries(data).flatMap(([no, v]) => {
+    const routes = (Array.isArray(v?.routes) ? v.routes : [])
+      .map((r) => (Array.isArray(r) ? r.map(String).filter((c) => /^\d{5}$/.test(c)) : []))
+      .filter((r) => r.length > 1);
+    return routes.length ? [{ no, name: String(v.name || ''), routes }] : [];
+  }).sort((a, b) => compareServices(a.no, b.no));
+}
+
+// Services whose number starts with the query ("10" → 10, 10e, 100…), the exact one first.
+export function searchServices(services, query, max = 12) {
+  const q = query.trim().toLowerCase();
+  if (!/^[a-z]{0,3}\d{1,3}[a-z]{0,2}$/.test(q)) return [];
+  const hits = services.filter((s) => s.no.toLowerCase().startsWith(q));
+  const family = (s) => (parseInt(s.no, 10) === parseInt(q, 10) ? 0 : 1); // 10, 10e before 100
+  return hits.sort((a, b) => family(a) - family(b) || compareServices(a.no, b.no)).slice(0, max);
+}
+
+export const isLoop = (route) => route[0] === route[route.length - 1];
+
+// Which direction to show for someone at stop `code`, and where on it they are: { route, at }.
+// `dest` (where the arriving bus ends) settles it when both directions call at the stop. A
+// direction that ends at the stop is no use from there. `at` is -1 when the stop isn't on it.
+export function routeFrom(service, code, dest = '') {
+  const options = service.routes
+    .map((r, route) => ({ route, at: r.indexOf(code), end: r[r.length - 1] }))
+    .filter((o) => o.at >= 0 && o.at < service.routes[o.route].length - 1);
+  const best = options.find((o) => o.end === dest) || options[0];
+  return best ? { route: best.route, at: best.at } : { route: 0, at: -1 };
+}

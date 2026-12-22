@@ -71,3 +71,29 @@ test('service order, labels and URLs', () => {
   assert.equal(arrivalsUrl('83139', 'https://bus.example.workers.dev'), 'https://bus.example.workers.dev/?id=83139');
   assert.equal(arrivalsUrl('83139', 'http://insecure.example'), 'https://arrivelah2.busrouter.sg/?id=83139', 'only https servers');
 });
+
+test('bus services: search by number, and routes from a stop', async () => {
+  const { parseServices, searchServices, routeFrom, isLoop } = await import('../src/bus.js');
+  const A = '10001'; const B = '10002'; const C = '10003'; const D = '10004';
+  const services = parseServices({
+    100: { name: 'A ⇄ D', routes: [[A, D]] },
+    10: { name: 'A ⇄ D', routes: [[A, B, C, D], [D, C, A]] },
+    '10e': { name: 'A ⇄ B', routes: [[A, B]] },
+    24: { name: 'A ⟲ C', routes: [[A, B, C, A]] },
+    bad: { name: 'x', routes: [['1']] }, worse: null,
+  });
+  assert.deepEqual(services.map((s) => s.no), ['10', '10e', '24', '100']);
+  assert.deepEqual(searchServices(services, ' 10 ').map((s) => s.no), ['10', '10e', '100']);
+  assert.deepEqual(searchServices(services, '10E').map((s) => s.no), ['10e']);
+  assert.deepEqual(searchServices(services, '1').map((s) => s.no), ['10', '10e', '100']);
+  assert.deepEqual(searchServices(services, 'bedok'), []);
+  assert.deepEqual(searchServices(services, '83139'), [], 'a stop code is not a bus');
+  const ten = services[0]; const loop = services[2];
+  assert.deepEqual(routeFrom(ten, C, A), { route: 1, at: 1 }, 'the arriving bus settles the direction');
+  assert.deepEqual(routeFrom(ten, B), { route: 0, at: 1 });
+  assert.deepEqual(routeFrom(ten, D), { route: 1, at: 0 }, 'not the direction that ends here');
+  assert.deepEqual(routeFrom(ten, '99999'), { route: 0, at: -1 });
+  assert.ok(isLoop(loop.routes[0]) && !isLoop(ten.routes[0]));
+  assert.deepEqual(routeFrom(loop, A, A), { route: 0, at: 0 }, 'a loop starts from its terminal');
+  assert.deepEqual(parseServices(null), []);
+});

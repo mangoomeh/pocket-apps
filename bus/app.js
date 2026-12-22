@@ -1,7 +1,8 @@
 import { keepUnreadable } from '../shared/store.js';
 import { holdReady } from '../shared/pwa.js';
 import {
-  STOPS_URL, parseStops, searchStops, nearestStops, distanceText, parseArrivals, arrivalsUrl,
+  STOPS_URL, SERVICES_URL, parseStops, searchStops, nearestStops, distanceText, parseArrivals, arrivalsUrl,
+  parseServices, searchServices, routeFrom, isLoop,
 } from '../src/bus.js';
 import { $, esc, switchTab, toast } from '../shared/ui.js';
 
@@ -12,6 +13,7 @@ import { $, esc, switchTab, toast } from '../shared/ui.js';
 
 const STORAGE_KEY = 'bus-v1';
 const STOPS_KEY = 'bus-stops'; // the stop list, kept for a week (and for offline)
+const SERVICES_KEY = 'bus-services'; // every service's route, kept the same way
 const REFRESH_MS = 30000;
 const WEEK = 7 * 864e5;
 
@@ -39,6 +41,7 @@ const state = load();
 
 let stops = [];
 let byCode = new Map();
+let services = []; // loaded when Search or a route is first opened
 let tab = 'saved';
 let nearby = null; // { list, at }
 // The open stop in each list. My stops' is remembered between visits; the others aren't.
@@ -53,20 +56,31 @@ function useStops(data) {
   byCode = new Map(stops.map((s) => [s.code, s]));
 }
 
-async function loadStops() {
+// Open data that rarely changes: the saved copy straight away, fetched again after a week.
+async function loadWeekly(key, url, use) {
   let cached = null;
-  try { cached = JSON.parse(localStorage.getItem(STOPS_KEY)); } catch { /* fetch it */ }
-  if (cached?.data) useStops(cached.data);
+  try { cached = JSON.parse(localStorage.getItem(key)); } catch { /* fetch it */ }
+  if (cached?.data) use(cached.data);
   if (cached?.data && Date.now() - cached.fetchedAt < WEEK) return;
   try {
-    const res = await fetch(STOPS_URL);
+    const res = await fetch(url);
     if (!res.ok) throw new Error(res.status);
     const data = await res.json();
-    useStops(data);
-    try { localStorage.setItem(STOPS_KEY, JSON.stringify({ fetchedAt: Date.now(), data })); } catch { /* fetched again next time */ }
-  } catch {
-    if (!stops.length) toast('Couldn’t load the list of bus stops. Check your connection.');
+    use(data);
+    try { localStorage.setItem(key, JSON.stringify({ fetchedAt: Date.now(), data })); } catch { /* fetched again next time */ }
+  } catch (e) {
+    if (!cached?.data) throw e;
   }
+}
+
+const loadStops = () => loadWeekly(STOPS_KEY, STOPS_URL, useStops)
+  .catch(() => toast('Couldn’t load the list of bus stops. Check your connection.'));
+
+let servicesLoading = null;
+function loadServices() {
+  servicesLoading ??= loadWeekly(SERVICES_KEY, SERVICES_URL, (d) => { services = parseServices(d); })
+    .catch(() => { servicesLoading = null; }); // tried again next time
+  return servicesLoading;
 }
 
 const stopName = (code) => byCode.get(code)?.name || `Stop ${code}`;
@@ -163,10 +177,12 @@ function serviceRow(code, sv) {
   const laterText = later.map((b) => `<span class="${b.live ? '' : 'bs-dim'}">${minsTo(b)}</span>`).join(', ');
   return `<li class="bs-svc${fav ? ' bs-is-fav' : ''}">
     <button type="button" class="bs-star" data-fav="${esc(sv.no)}" data-stop="${esc(code)}" aria-pressed="${fav}" aria-label="${fav ? 'Unfavourite' : 'Favourite'} bus ${esc(sv.no)}">${fav ? '★' : '☆'}</button>
+    <button type="button" class="bs-go" data-route="${esc(sv.no)}" data-from="${esc(code)}" data-dest="${esc(dest || '')}" aria-label="Bus ${esc(sv.no)}${dest ? ` to ${esc(stopName(dest))}` : ''}, ${next ? (m ? `${m} min` : 'now') : 'no time'}. See its stops">
     <span class="bs-svc-no">${esc(sv.no)}</span>
-    <span class="bs-svc-dest">${dest ? esc(stopName(dest)) : ''}${next?.load === 'LSD' ? ' <em class="bs-full">Full</em>' : ''}</span>
+    <span class="bs-svc-dest">${dest ? esc(stopName(dest)) : 'Route'}${next?.load === 'LSD' ? ' <em class="bs-full">Full</em>' : ''}</span>
     <span class="bs-svc-eta${next && !next.live ? ' bs-dim' : ''}">${next ? (m ? `<b>${m}</b><small>min</small>` : '<b class="bs-now">Now</b>') : '<span class="bs-dim">–</span>'}</span>
     <span class="bs-svc-later">${laterText ? `then ${laterText}` : ''}</span>
+    </button>
   </li>`;
 }
 
@@ -244,11 +260,17 @@ function renderList(which) {
     $('nearby-list').innerHTML = (nearby?.list || []).map((s) => stopItem(s.code, { metres: s.metres, list: 'nearby' })).join('');
     $('nearby-card').hidden = !nearby?.list?.length;
   } else {
-    const q = $('q').value;
-    const list = q.trim() ? searchStops(stops, q, 30) : [];
-    $('search-note').textContent = !q.trim() ? '' : !stops.length ? 'Loading bus stops…' : list.length ? '' : 'No stops match.';
+    const q = $('q').value.trim();
+    const buses = searchServices(services, q);
+    // One or two digits is a bus number; as a stop code it would match hundreds.
+    const list = q && !/^\d{1,2}$/.test(q) ? searchStops(stops, q, 30) : [];
+    $('search-note').textContent = !q ? 'Try a bus number like 10, a stop name, or the 5-digit code on the bus stop pole.'
+      : !stops.length || (servicesLoading && !services.length) ? 'Loading…' : buses.length || list.length ? '' : 'No buses or stops match.';
+    $('bus-list').innerHTML = buses.map((sv) => `<li><button type="button" class="bs-head bs-bus" data-route="${esc(sv.no)}">
+      <span class="bs-svc-no">${esc(sv.no)}</span><span class="bs-bus-name">${esc(sv.name)}</span></button></li>`).join('');
+    $('bus-results').hidden = !buses.length;
     $('search-list').innerHTML = list.map((s) => stopItem(s.code, { list: 'search' })).join('');
-    $('search-card').hidden = !list.length;
+    $('stop-results').hidden = !list.length;
   }
   renderHeader();
 }
@@ -273,12 +295,83 @@ function findNearby() {
   );
 }
 
-function showTab(name) {
+// ---- A bus's route ---------------------------------------------------------------------------------
+
+let shownRoute = null; // { sv, route, from, at, earlier }
+
+// Opens a service's stops. From a stop, it starts there: the stops the bus can take you to.
+async function openRoute(no, from = '', dest = '') {
+  $('route-title').textContent = `Bus ${no}`;
+  $('route-body').innerHTML = '<p class="bs-msg">Loading the route…</p>';
+  shownRoute = null;
+  if (!$('route').open) $('route').showModal();
+  await loadServices();
+  if (!$('route').open || $('route-title').textContent !== `Bus ${no}`) return; // closed, or another bus, meanwhile
+  const sv = services.find((x) => x.no === no);
+  if (!sv) {
+    $('route-body').innerHTML = `<p class="bs-msg">${services.length ? 'There’s no route on record for this bus.' : 'Couldn’t load bus routes. Check your connection and try again.'}</p>`;
+    return;
+  }
+  shownRoute = { sv, from, ...routeFrom(sv, from, dest), earlier: false };
+  renderRoute();
+}
+
+function renderRoute() {
+  const { sv, route, at, earlier } = shownRoute;
+  const codes = sv.routes[route];
+  const first = at > 0 && !earlier ? at : 0;
+  const ahead = codes.length - 1 - at;
+  const directions = sv.routes.length > 1
+    ? `<div class="bs-dirs" role="group" aria-label="Direction">${sv.routes.map((r, i) => `<button type="button" data-dir="${i}" aria-pressed="${i === route}">To ${esc(stopName(r[r.length - 1]))}</button>`).join('')}</div>`
+    : `<p class="bs-route-name">${esc(sv.name)}${isLoop(codes) ? ' (loop)' : ''}</p>`;
+  $('route-body').innerHTML = `${directions}
+    <p class="hint bs-route-count">${at >= 0 ? `From ${esc(stopName(codes[at]))}: ${ahead} stop${ahead === 1 ? '' : 's'} ahead` : `${codes.length} stops`} · tap one for its times</p>
+    ${first ? `<button type="button" class="text-btn" data-earlier>Show ${first} earlier stop${first === 1 ? '' : 's'}</button>` : ''}
+    <ol class="bs-route">${codes.slice(first).map((c, k) => {
+    const i = first + k;
+    return `<li class="${i === at ? 'here' : i < at ? 'past' : ''}"><button type="button" data-goto="${esc(c)}"${i === at ? ' aria-current="location"' : ''}>
+      <b>${esc(stopName(c))}</b><small>${i === at ? 'You’re here · ' : ''}${esc([byCode.get(c)?.road, c].filter(Boolean).join(' · '))}${isSaved(c) ? ' · Saved' : ''}</small></button></li>`;
+  }).join('')}</ol>`;
+}
+
+// Shows a stop from a route in Search, open with its times.
+function goToStop(code) {
+  $('route').close();
+  $('q').value = code;
+  setOpen('search', code);
+  showTab('search', { focus: false });
+}
+
+$('route-close').addEventListener('click', () => $('route').close());
+$('route').addEventListener('click', (e) => {
+  if (e.target === $('route')) { $('route').close(); return; } // outside the sheet
+  const dir = e.target.closest('[data-dir]');
+  if (dir && shownRoute) {
+    const route = Number(dir.dataset.dir);
+    const codes = shownRoute.sv.routes[route];
+    const i = codes.indexOf(shownRoute.from);
+    Object.assign(shownRoute, { route, at: i < codes.length - 1 ? i : -1, earlier: false });
+    renderRoute();
+    $('route-body').scrollTop = 0;
+  } else if (e.target.closest('[data-earlier]')) {
+    shownRoute.earlier = true;
+    renderRoute();
+    $('route-body').querySelector('.here')?.scrollIntoView({ block: 'center' });
+  } else if (e.target.closest('[data-goto]')) goToStop(e.target.closest('[data-goto]').dataset.goto);
+});
+
+// ---- Switching tabs -----------------------------------------------------------------------------
+
+function showTab(name, { focus = true } = {}) {
   tab = name;
   switchTab(name);
   renderList(name);
   if (name === 'nearby' && (!nearby || Date.now() - nearby.at > 120000)) findNearby();
-  if (name === 'search') setTimeout(() => $('q').focus(), 50);
+  if (name === 'search') {
+    loadServices().then(() => { if (tab === 'search') renderList('search'); });
+    renderList('search');
+    if (focus) setTimeout(() => $('q').focus(), 50);
+  }
   refreshVisible();
 }
 
@@ -293,6 +386,8 @@ document.addEventListener('click', (e) => {
     redrawStop(star.dataset.stop);
     return;
   }
+  const bus = e.target.closest('[data-route]');
+  if (bus) { openRoute(bus.dataset.route, bus.dataset.from, bus.dataset.dest); return; }
   const toggle = e.target.closest('[data-toggle]');
   if (toggle) { toggleOpen(toggle.dataset.toggle); return; }
   const add = e.target.closest('[data-save]');

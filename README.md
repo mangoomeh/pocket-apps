@@ -122,7 +122,10 @@ A day-by-day itinerary and a packing list for each trip.
 Live bus arrival times in Singapore.
 
 - **Tabs:** **My stops**, **Nearby** (finds you when opened: stops within 1.5 km, nearest first) and **Search**
-  (name, road or 5-digit code), in the same layout as the other apps.
+  (a bus number, or a stop's name, road or 5-digit code), in the same layout as the other apps.
+- **Bus routes:** tap a bus, in Search or at any open stop, for the stops it calls at, with a switch between
+  directions. From a stop, the list starts there and shows where the bus can take you (earlier stops are folded
+  away). Tap any stop on it for its live times. Routes come from busrouter.sg too, kept for a week.
 - **Stops fold open in place,** one at a time in each list (My stops remembers its open one). A folded saved stop
   shows its favourite buses with their times, or else its soonest bus.
 - **Favourite buses:** ☆ next to any bus makes it a favourite at that stop (saving the stop if needed); favourites

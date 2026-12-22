@@ -2274,11 +2274,14 @@ body:not(.ready) .balance .big, body:not(.ready) .balance .muted:not(:empty) {
 .bs-svcs { margin: 0; padding: 0; list-style: none; }
 .bs-svcs > li { padding: .6rem 1rem .6rem .25rem; }
 .bs-svcs > li + li { border-top: 1px solid var(--bs-line); }
-.bs-svc { display: grid; grid-template-columns: 2.6rem 3.7rem 1fr auto; grid-template-areas: "star no dest eta" "star no later later"; column-gap: .5rem; align-items: center; }
-.bs-star { grid-area: star; width: 2.6rem; height: 2.6rem; border: 0; background: none; color: var(--muted); font-size: 1.25rem; cursor: pointer; opacity: .6; -webkit-tap-highlight-color: transparent; }
+.bs-svc { display: flex; align-items: center; gap: .5rem; }
+.bs-go { flex: 1; min-width: 0; display: grid; grid-template-columns: 3.7rem 1fr auto; grid-template-areas: "no dest eta" "no later later"; column-gap: .5rem; align-items: center; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.bs-svc:has(.bs-go:active) { background: var(--bg); }
+.bs-star { flex: none; width: 2.6rem; height: 2.6rem; border: 0; background: none; color: var(--muted); font-size: 1.25rem; cursor: pointer; opacity: .6; -webkit-tap-highlight-color: transparent; }
 .bs-svc.bs-is-fav .bs-star { color: #f59e0b; opacity: 1; }
 .bs-svc-no { grid-area: no; color: var(--accent); font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .bs-svc-dest { grid-area: dest; min-width: 0; color: var(--muted); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bs-svc-dest::after { content: ' ›'; }
 .bs-svc-eta { grid-area: eta; justify-self: end; display: flex; align-items: baseline; gap: .2rem; font-variant-numeric: tabular-nums; }
 .bs-svc-eta b { font-size: 1.6rem; font-weight: 800; line-height: 1; }
 .bs-svc-eta small { color: var(--muted); font-size: .8rem; }
@@ -2292,6 +2295,34 @@ body:not(.ready) .balance .big, body:not(.ready) .balance .muted:not(:empty) {
 .bs-foot { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .35rem 1rem .5rem; border-top: 1px solid var(--bs-line); color: var(--muted); font-size: .78rem; }
 .bs-foot .text-btn { font-size: .9rem; }
 .bs-remove { color: var(--muted) !important; font-weight: 500 !important; }
+
+.bs-heading { display: block; margin: 0 .25rem .5rem; font-size: .95rem; }
+.bs-bus { flex-direction: row; align-items: center; gap: .75rem; }
+.bs-bus .bs-svc-no { flex: none; min-width: 3.4rem; }
+.bs-bus-name { flex: 1; min-width: 0; font-size: .92rem; }
+
+/* A bus's route: stops along a line, with where you are marked. */
+.bs-sheet-in { display: flex; flex-direction: column; max-height: 90dvh; }
+.bs-sheet .jb-sheet-body { padding-top: .75rem; }
+.bs-sheet .bs-msg { padding: 1.5rem 0; text-align: center; }
+.bs-dirs { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem; padding: .25rem; border-radius: 12px; background: var(--bg); }
+.bs-dirs button { min-height: 2.75rem; padding: .35rem .5rem; border: 0; border-radius: 9px; background: none; color: var(--muted); font: inherit; font-size: .88rem; font-weight: 600; line-height: 1.2; cursor: pointer; }
+.bs-dirs button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+.bs-route-name { margin: 0; font-weight: 600; }
+.bs-route-count { margin: .6rem 0 .4rem; }
+.bs-route { margin: 0; padding: 0; list-style: none; }
+.bs-route li { position: relative; padding-left: 1.6rem; }
+.bs-route li::before { content: ''; position: absolute; left: .45rem; top: 0; bottom: 0; width: 2px; background: var(--accent); opacity: .35; }
+.bs-route li:first-child::before { top: 50%; }
+.bs-route li:last-child::before { bottom: 50%; }
+.bs-route li::after { content: ''; position: absolute; left: calc(.45rem + 1px); top: 50%; width: .55rem; height: .55rem; border: 2px solid var(--accent); border-radius: 50%; background: var(--card); transform: translate(-50%, -50%); }
+.bs-route li.here::after { width: .85rem; height: .85rem; background: var(--accent); }
+.bs-route li.past { opacity: .6; }
+.bs-route button { display: block; width: 100%; padding: .5rem 0; border: 0; border-bottom: 1px solid var(--bs-line); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.bs-route li:last-child button { border-bottom: 0; }
+.bs-route b { display: block; font-weight: 600; }
+.bs-route small { color: var(--muted); font-size: .82rem; }
+.bs-route .here b, .bs-route .here small { color: var(--accent); }
 
 .bs-settings summary { font-weight: 700; }
 .bs-credit { margin-top: .75rem; font-size: .8rem; }
