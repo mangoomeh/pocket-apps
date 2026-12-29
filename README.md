@@ -187,8 +187,9 @@ Tracks what you spend, by category, against a monthly budget.
 For Mobile Legends drafts: give it the enemy's heroes and the ones you play, and it ranks your picks.
 
 - **Enemy team:** up to five heroes; the ranking updates as they're picked. "New match" clears them.
-- **Your heroes:** choose a lane and the heroes you play there (any hero, not just the lane's usual ones). Each lane
-  remembers its own list. With none chosen, every hero of the lane is ranked.
+- **My heroes:** the heroes you can play, chosen once and remembered. They're sorted into their usual lanes, which you
+  can change per hero (open it in the ranking). With none chosen, every hero is ranked.
+- **Lanes:** rank all your heroes together, or only those for one lane.
 - **The ranking:** each hero's own win rate moved by its edge against every enemy, or by matchup alone. Tap a hero for
   the edge against each enemy. Pick your rank for its own numbers.
 - **Data:** Moonton's ranked statistics (past 7 days first, then 15 and 30), fetched every morning

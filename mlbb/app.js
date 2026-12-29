@@ -1,10 +1,10 @@
 import { keepUnreadable } from '../shared/store.js';
 import { holdReady } from '../shared/pwa.js';
-import { FEED_URL, IMAGES, LANES, RANKS, readFeed, rankPicks, findHeroes, points } from '../src/mlbb.js';
+import { FEED_URL, IMAGES, LANES, RANKS, readFeed, rankPicks, findHeroes, lanesOf, toggleLane, fromPools, points } from '../src/mlbb.js';
 import { $, esc, toast } from '../shared/ui.js';
 
-// One page, top to bottom: the enemy's heroes, your lane and the heroes you play there, then
-// your picks ranked. The ranking updates with every change.
+// One page, top to bottom: the enemy's heroes, the heroes you can play (chosen once and
+// remembered), then your picks ranked, for every lane or one. It updates with every change.
 
 const STORAGE_KEY = 'mlbb-v1';
 const FEED_KEY = 'mlbb-feed'; // the last statistics fetched, for offline
@@ -12,10 +12,14 @@ const TEAM = 5;
 const SHORT = 10; // picks shown before "Show all"
 
 function load() {
-  const fresh = { enemies: [], lane: LANES[3], pools: {}, rank: '101', by: 'estimate' };
+  const fresh = { enemies: [], heroes: [], lanes: {}, lane: '', rank: '101', by: 'estimate' };
   try {
     const s = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (s && s.pools) return { ...fresh, ...s };
+    if (s?.pools && !s.heroes) { // the first version's list per lane
+      const { pools, ...rest } = s;
+      return { ...fresh, ...rest, ...fromPools(pools), lane: '' };
+    }
+    if (Array.isArray(s?.heroes)) return { ...fresh, ...s };
   } catch { /* storage unavailable or corrupt: start fresh */ }
   return fresh;
 }
@@ -28,17 +32,20 @@ function save() {
   }
 }
 
-keepUnreadable(STORAGE_KEY, (s) => !!s.pools);
+keepUnreadable(STORAGE_KEY, (s) => !!s.pools || Array.isArray(s.heroes));
 const state = load();
 let data = null;
 let openHero = null; // the pick whose breakdown is open
 let showAll = false;
-let picking = null; // 'enemy' or 'pool' while the picker is open
+let picking = null; // 'enemy' or 'mine' while the picker is open
 let pickerLane = '';
 
 const name = (id) => data.byId.get(id)?.name || 'Unknown hero';
-const pool = () => (state.pools[state.lane] || []).filter((id) => data.byId.has(id));
-const laneHeroes = () => findHeroes(data.heroes, '', state.lane).map((h) => h.id);
+const short = (lane) => lane.replace(' Lane', '');
+const mine = () => state.heroes.filter((id) => data.byId.has(id));
+const playedIn = (id) => lanesOf(data.byId.get(id), state.lanes);
+// What's ranked: your heroes (or everyone, until you've chosen), in the lane you're filtering by.
+const candidates = () => (mine().length ? mine() : data.heroes.map((h) => h.id)).filter((id) => !state.lane || playedIn(id).includes(state.lane));
 
 // A hero's picture, over its initial for when the picture can't load.
 const face = (id) => {
@@ -56,14 +63,13 @@ function renderEnemies() {
   $('new-match').hidden = !state.enemies.length;
 }
 
-function renderPool() {
-  $('lanes').innerHTML = LANES.map((l) => `<button type="button" class="jb-chip" data-lane="${esc(l)}" aria-pressed="${l === state.lane}">${esc(l.replace(' Lane', ''))}</button>`).join('');
-  const mine = pool();
-  $('pool-title').textContent = 'Heroes you play here';
-  $('edit-pool').textContent = mine.length ? 'Edit' : 'Choose';
-  $('pool').innerHTML = mine.map((id) => `<span class="ml-chip">${face(id)}${esc(name(id))}</span>`).join('');
-  $('pool').hidden = !mine.length;
-  $('pool-hint').textContent = mine.length ? '' : `None chosen, so every ${state.lane.replace(' Lane', '')} hero is ranked below. Choose yours to rank only those.`;
+function renderMine() {
+  const list = mine().sort((a, b) => name(a).localeCompare(name(b)));
+  $('mine-title').textContent = list.length ? `My heroes (${list.length})` : 'My heroes';
+  $('edit-mine').hidden = !list.length;
+  $('mine').innerHTML = list.map((id) => `<span title="${esc(name(id))}">${face(id)}<span class="sr-only">${esc(name(id))}</span></span>`).join('');
+  $('mine').hidden = !list.length;
+  $('mine-empty').hidden = list.length > 0;
 }
 
 function pickRow(p, i) {
@@ -77,25 +83,28 @@ function pickRow(p, i) {
   return `<li class="${open ? 'open' : ''}">
     <button type="button" class="ml-pick" data-open="${p.id}" aria-expanded="${open}">
       <span class="ml-no">${i + 1}</span>${face(p.id)}
-      <span class="ml-name"><b>${esc(name(p.id))}</b><small>${esc(state.enemies.length ? (why ? why[0].toUpperCase() + why.slice(1) : state.enemies.length === 1 ? `About even with ${name(state.enemies[0])}` : 'About even with all of them') : data.byId.get(p.id).roles.join(' · '))}</small></span>
+      <span class="ml-name"><b>${esc(name(p.id))}${state.lane ? '' : ` <i>${esc(playedIn(p.id).map(short).join(', '))}</i>`}</b><small>${esc(state.enemies.length ? (why ? why[0].toUpperCase() + why.slice(1) : state.enemies.length === 1 ? `About even with ${name(state.enemies[0])}` : 'About even with all of them') : data.byId.get(p.id).roles.join(' · '))}</small></span>
       <span class="ml-score">${main}</span>
     </button>
     ${open ? `<ul class="ml-why">
       <li><span>Usual win rate</span><b>${(p.base * 100).toFixed(1)}%</b></li>
       ${p.versus.map((v) => `<li><span class="ml-vs">${face(v.id)}vs ${esc(name(v.id))}</span><b class="${v.from === 'even' ? 'even' : tone(v.value)}">${v.from === 'even' ? 'about even' : points(v.value)}</b></li>`).join('')}
       ${state.enemies.length ? `<li class="total"><span>Against this team</span><b>${(p.estimate * 100).toFixed(1)}%</b></li>` : ''}
-    </ul>` : ''}</li>`;
+    </ul>${state.heroes.includes(p.id) ? `<div class="ml-played"><p>Lanes you play ${esc(name(p.id))} in</p><div class="ml-lanes" role="group" aria-label="Lanes you play ${esc(name(p.id))} in">${LANES.map((l) => `<button type="button" class="jb-chip" data-play="${esc(l)}" data-id="${p.id}" aria-pressed="${playedIn(p.id).includes(l)}">${esc(short(l))}</button>`).join('')}</div></div>` : ''}` : ''}</li>`;
 }
 
 function renderResults() {
   $('rank').value = state.rank;
   document.querySelectorAll('#sort button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.by === state.by)));
-  const mine = pool();
-  const picks = rankPicks(data, mine.length ? mine : laneHeroes(), state.enemies, { rank: state.rank, by: state.by });
+  $('lanes').innerHTML = ['', ...LANES].map((l) => `<button type="button" class="jb-chip" data-lane="${esc(l)}" aria-pressed="${l === state.lane}">${esc(l ? short(l) : 'All')}</button>`).join('');
+  const pool = candidates();
+  const picks = rankPicks(data, pool, state.enemies, { rank: state.rank, by: state.by });
   const n = state.enemies.length;
-  $('results-hint').textContent = !n ? 'Add enemy heroes above to rank by matchup. For now, by win rate.'
-    : !picks.length ? 'The enemy has all your heroes. Choose more for this lane.'
-      : `${mine.length ? 'Your' : 'All'} ${state.lane.replace(' Lane', '')} heroes against ${n === 1 ? name(state.enemies[0]) : `these ${n}`}. Tap one to see why.`;
+  const whose = `${mine().length ? 'Your' : 'All'} ${state.lane ? `${short(state.lane)} ` : ''}heroes`;
+  $('results-hint').textContent = !pool.length ? `None of your heroes are in ${short(state.lane)}. Add one under My heroes, or open a hero below “All” to change its lanes.`
+    : !picks.length ? 'The enemy has all of these heroes.'
+      : !n ? `${whose} by win rate. Add enemy heroes above to rank by matchup.`
+        : `${whose} against ${n === 1 ? name(state.enemies[0]) : `these ${n}`}. Tap one to see why.`;
   const shown = showAll ? picks : picks.slice(0, SHORT);
   $('results').innerHTML = shown.map(pickRow).join('');
   $('more').hidden = picks.length <= SHORT;
@@ -104,7 +113,7 @@ function renderResults() {
 
 function render() {
   renderEnemies();
-  renderPool();
+  renderMine();
   renderResults();
 }
 
@@ -115,21 +124,26 @@ function changed() {
 
 // ---- The picker -------------------------------------------------------------------------------------
 
-const chosen = () => (picking === 'enemy' ? state.enemies : pool());
+const chosen = () => (picking === 'enemy' ? state.enemies : mine());
 
 function openPicker(kind) {
   picking = kind;
-  pickerLane = kind === 'pool' ? state.lane : '';
+  pickerLane = '';
   $('picker-q').value = '';
   renderPicker();
   $('picker').showModal();
   $('picker-grid').scrollTop = 0;
 }
 
+function renderPickerTitle() {
+  const n = chosen().length;
+  $('picker-title').textContent = picking === 'enemy' ? `Enemy team (${n}/${TEAM})` : `My heroes${n ? ` (${n})` : ''}`;
+}
+
 function renderPicker() {
   const list = chosen();
-  $('picker-title').textContent = picking === 'enemy' ? `Enemy team (${list.length}/${TEAM})` : `Your ${state.lane.replace(' Lane', '')} heroes${list.length ? ` (${list.length})` : ''}`;
-  $('picker-lanes').innerHTML = ['', ...LANES].map((l) => `<button type="button" class="jb-chip" data-filter="${esc(l)}" aria-pressed="${l === pickerLane}">${esc(l ? l.replace(' Lane', '') : 'All')}</button>`).join('');
+  renderPickerTitle();
+  $('picker-lanes').innerHTML = ['', ...LANES].map((l) => `<button type="button" class="jb-chip" data-filter="${esc(l)}" aria-pressed="${l === pickerLane}">${esc(l ? short(l) : 'All')}</button>`).join('');
   const q = $('picker-q').value;
   const heroes = findHeroes(data.heroes, q, q.trim() ? '' : pickerLane); // a name search looks at every lane
   $('picker-grid').innerHTML = heroes.length ? heroes.map((h) => `<button type="button" class="ml-hero" data-hero="${h.id}" aria-pressed="${list.includes(h.id)}">${face(h.id)}<span>${esc(h.name)}</span></button>`).join('')
@@ -142,16 +156,14 @@ function togglePick(id) {
     else if (state.enemies.length >= TEAM) { toast('That’s five already. Tap one to take it off.'); return; }
     else state.enemies = [...state.enemies, id];
   } else {
-    const list = pool();
-    state.pools[state.lane] = list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
+    state.heroes = state.heroes.includes(id) ? state.heroes.filter((x) => x !== id) : [...state.heroes, id];
   }
   openHero = null;
   changed();
   if (picking === 'enemy' && state.enemies.length === TEAM) { $('picker').close(); return; }
   // Searching for the next one starts afresh; otherwise only the tapped tile changes.
   if ($('picker-q').value) { $('picker-q').value = ''; renderPicker(); } else {
-    const title = chosen().length;
-    $('picker-title').textContent = picking === 'enemy' ? `Enemy team (${title}/${TEAM})` : `Your ${state.lane.replace(' Lane', '')} heroes${title ? ` (${title})` : ''}`;
+    renderPickerTitle();
     document.querySelector(`.ml-hero[data-hero="${id}"]`)?.setAttribute('aria-pressed', String(chosen().includes(id)));
   }
 }
@@ -187,11 +199,21 @@ $('lanes').addEventListener('click', (e) => {
   const b = e.target.closest('[data-lane]');
   if (b) { state.lane = b.dataset.lane; openHero = null; showAll = false; changed(); }
 });
-$('edit-pool').addEventListener('click', () => openPicker('pool'));
+$('edit-mine').addEventListener('click', () => openPicker('mine'));
+$('choose-mine').addEventListener('click', () => openPicker('mine'));
 $('rank').innerHTML = RANKS.map((r) => `<option value="${r.id}">${esc(r.label)}</option>`).join('');
 $('rank').addEventListener('change', (e) => { state.rank = e.target.value; changed(); });
 $('sort').addEventListener('click', (e) => { const b = e.target.closest('[data-by]'); if (b) { state.by = b.dataset.by; changed(); } });
 $('results').addEventListener('click', (e) => {
+  const play = e.target.closest('[data-play]');
+  if (play) {
+    const hero = data.byId.get(Number(play.dataset.id));
+    const before = playedIn(hero.id).length;
+    state.lanes = toggleLane(hero, play.dataset.play, state.lanes);
+    if (before === 1 && playedIn(hero.id).length === 1) toast('A hero needs at least one lane. Add another first.');
+    changed();
+    return;
+  }
   const b = e.target.closest('[data-open]');
   if (b) { const id = Number(b.dataset.open); openHero = openHero === id ? null : id; renderResults(); }
 });

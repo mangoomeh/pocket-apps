@@ -15,7 +15,7 @@
 <body class="theme-mlbb" data-saves="mlbb-v1">
   <header class="balance">
     <a class="back" href="../">‹ Apps</a>
-    <p class="eyebrow">Mobile Legends draft helper</p>
+    <p class="eyebrow">MLBB draft helper</p>
     <p class="big">Hero Picks</p>
     <p class="muted" id="subline">Your best picks into the enemy team</p>
   </header>
@@ -37,16 +37,18 @@
       </section>
 
       <section class="card">
-        <h2>Your lane</h2>
-        <div class="ml-lanes" id="lanes" role="group" aria-label="Your lane"></div>
-        <div class="ml-head ml-pool-head"><h3 id="pool-title"></h3><button type="button" class="text-btn" id="edit-pool"></button></div>
-        <div class="ml-pool" id="pool"></div>
-        <p class="hint" id="pool-hint"></p>
+        <div class="ml-head"><h2 id="mine-title">My heroes</h2><button type="button" class="text-btn" id="edit-mine">Edit</button></div>
+        <div class="ml-faces" id="mine"></div>
+        <div id="mine-empty" hidden>
+          <p class="hint">Choose the heroes you can play, once. They're remembered for every match and sorted into their lanes.</p>
+          <button type="button" class="primary" id="choose-mine">Choose my heroes</button>
+        </div>
       </section>
 
       <section class="card ml-results" aria-labelledby="results-title">
         <div class="ml-head"><h2 id="results-title">Best picks</h2>
           <select id="rank" aria-label="Your rank"></select></div>
+        <div class="ml-lanes" id="lanes" role="group" aria-label="Lane"></div>
         <div class="ml-sort" id="sort" role="group" aria-label="Rank by">
           <button type="button" data-by="estimate">Win chance</button><button type="button" data-by="matchup">Matchup only</button>
         </div>
@@ -65,7 +67,7 @@
     </div>
   </main>
 
-  <!-- Choosing heroes: the enemy's, or yours for a lane. -->
+  <!-- Choosing heroes: the enemy's, or the ones you play. -->
   <dialog class="jb-sheet ml-sheet" id="picker" aria-labelledby="picker-title">
     <div class="ml-sheet-in">
       <div class="jb-sheet-head"><h2 id="picker-title"></h2><button type="button" class="text-btn strong" id="picker-done">Done</button></div>

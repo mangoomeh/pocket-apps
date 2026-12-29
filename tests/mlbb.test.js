@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { heroFrom, rankStats, readFeed, edge, rankPicks, findHeroes, points, IMAGES, EVEN } from '../src/mlbb.js';
+import { heroFrom, rankStats, readFeed, edge, rankPicks, findHeroes, lanesOf, toggleLane, fromPools, points, IMAGES, EVEN } from '../src/mlbb.js';
 
 const rec = (id, wr, best = [], worst = []) => {
   const list = (xs) => xs.map(([heroid, increase_win_rate]) => ({ heroid, increase_win_rate }));
@@ -60,4 +60,16 @@ test('finding heroes, and how points read', () => {
   assert.deepEqual(findHeroes(feed.heroes, '', 'Gold Lane').map((h) => h.name), ['Layla', 'Miya']);
   assert.equal(points(0.034), '+3.4');
   assert.equal(points(-0.0125), '−1.3');
+});
+
+test('the lanes you play a hero in, and lists from the first version', () => {
+  const h = { id: 5, lanes: ['Exp Lane', 'Jungle'] };
+  assert.deepEqual(lanesOf(h), ['Exp Lane', 'Jungle']);
+  const gold = toggleLane(h, 'Gold Lane', {});
+  assert.deepEqual(gold, { 5: ['Exp Lane', 'Jungle', 'Gold Lane'] });
+  assert.deepEqual(lanesOf(h, gold), gold[5]);
+  assert.deepEqual(toggleLane(h, 'Gold Lane', gold), {}, 'back to the usual lanes');
+  assert.deepEqual(toggleLane(h, 'Roam', { 5: ['Roam'] }), { 5: ['Roam'] }, 'the last lane stays');
+  assert.deepEqual(fromPools({ 'Gold Lane': [1, 2], Jungle: [2], bad: [9] }), { heroes: [1, 2], lanes: { 1: ['Gold Lane'], 2: ['Jungle', 'Gold Lane'] } });
+  assert.deepEqual(fromPools(undefined), { heroes: [], lanes: {} });
 });

@@ -104,6 +104,26 @@ export function rankPicks(data, heroes, enemies, { rank = ALL, by = 'estimate' }
   }).sort((a, b) => b[by] - a[by] || b.estimate - a.estimate || a.id - b.id);
 }
 
+// The lanes someone plays a hero in: the ones they set, or else the hero's usual ones.
+export const lanesOf = (hero, mine = {}) => (mine[hero.id]?.length ? mine[hero.id] : hero.lanes);
+
+// Turns a lane on or off for a hero, keeping lane order and at least one lane.
+export function toggleLane(hero, lane, mine = {}) {
+  const now = lanesOf(hero, mine);
+  const next = LANES.filter((l) => (l === lane ? !now.includes(l) : now.includes(l)));
+  if (!next.length) return mine;
+  const { [hero.id]: _, ...rest } = mine;
+  return next.join() === hero.lanes.join() ? rest : { ...rest, [hero.id]: next };
+}
+
+// The first version kept a list of heroes per lane; now there's one list, with the lanes each
+// was chosen for: { 'Gold Lane': [1, 2], … } → { heroes: [1, 2, …], lanes: { 1: ['Gold Lane'] } }.
+export function fromPools(pools) {
+  const lanes = {};
+  for (const lane of LANES) for (const id of pools?.[lane] || []) (lanes[id] ||= []).push(lane);
+  return { heroes: Object.keys(lanes).map(Number), lanes };
+}
+
 const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
 
 // Heroes by name ("lapu", "yisun", "xborg") and lane, in name order; names that start with it first.
