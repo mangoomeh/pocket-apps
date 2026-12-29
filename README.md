@@ -184,18 +184,19 @@ Tracks what you spend, by category, against a monthly budget.
 
 ### ⚔️ Hero Picks (`mlbb/`)
 
-For Mobile Legends drafts: give it the enemy's heroes and the ones you play, and it ranks your picks.
+For Mobile Legends drafts: give it both teams' heroes and the ones you play, and it ranks your picks.
 
-- **Enemy team:** up to five heroes; the ranking updates as they're picked. "New match" clears them.
+- **The draft:** up to five enemies and, optionally, your four teammates; the ranking updates as they're picked. "New
+  match" clears both.
 - **My heroes:** the heroes you can play, chosen once and remembered. They're sorted into their usual lanes, which you
   can change per hero (open it in the ranking). With none chosen, every hero is ranked.
 - **Lanes:** rank all your heroes together, or only those for one lane.
-- **The ranking:** each hero's own win rate moved by its edge against every enemy, or by matchup alone. Tap a hero for
-  the edge against each enemy. Pick your rank for its own numbers.
+- **The ranking:** each hero's own win rate moved by its edge against every enemy and its synergy with every
+  teammate, or by those alone ("Draft only"). Tap a hero for each pair. Pick your rank for its own numbers.
 - **Data:** Moonton's ranked statistics (past 7 days first, then 15 and 30), fetched every morning
-  (`tools/fetch-mlbb.mjs`). Moonton lists only the five best and five worst opponents of each hero, so gaps are filled
-  from other ranks, where the same hero nearly always has the edge; pairs on no list count as even. Edges against
-  five enemies are added up, which doesn't capture how a team works together. Hero pictures load from Moonton's site.
+  (`tools/fetch-mlbb.mjs`). Moonton lists only the five best and worst opponents and teammates of each hero, so gaps are
+  filled from other ranks, which nearly always agree; pairs on no list count as even. Pairs are added up, which
+  doesn't capture a team's overall balance. Hero pictures load from Moonton's site.
 - Logic in `src/mlbb.js`; lanes and heroes are kept on the phone and included in backups. A fan-made helper, not
   affiliated with Moonton.
 
