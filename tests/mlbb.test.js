@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { heroFrom, rankStats, readFeed, edge, rankPicks, findHeroes, lanesOf, toggleLane, fromPools, points, IMAGES, EVEN } from '../src/mlbb.js';
+import { heroFrom, rankStats, readFeed, edge, rankPicks, findHeroes, lanesOf, toggleLane, upgrade, points, IMAGES, EVEN } from '../src/mlbb.js';
 
 const rec = (id, wr, best = [], worst = []) => {
   const list = (xs) => xs.map(([heroid, increase_win_rate]) => ({ heroid, increase_win_rate }));
@@ -70,6 +70,10 @@ test('the lanes you play a hero in, and lists from the first version', () => {
   assert.deepEqual(lanesOf(h, gold), gold[5]);
   assert.deepEqual(toggleLane(h, 'Gold Lane', gold), {}, 'back to the usual lanes');
   assert.deepEqual(toggleLane(h, 'Roam', { 5: ['Roam'] }), { 5: ['Roam'] }, 'the last lane stays');
-  assert.deepEqual(fromPools({ 'Gold Lane': [1, 2], Jungle: [2], bad: [9] }), { heroes: [1, 2], lanes: { 1: ['Gold Lane'], 2: ['Jungle', 'Gold Lane'] } });
-  assert.deepEqual(fromPools(undefined), { heroes: [], lanes: {} });
+  // Everyone listed under Mid: they go to their usual lanes, not all to Mid.
+  const v2 = { v: 2, rank: '7', heroes: [1, 5], lanes: {}, lane: '' };
+  assert.deepEqual(upgrade({ rank: '7', lane: 'Mid Lane', pools: { 'Mid Lane': [1, 5], Roam: [5] } }), v2);
+  assert.deepEqual(upgrade({ rank: '7', lane: 'Mid Lane', heroes: [1, 5], lanes: { 1: ['Mid Lane'], 5: ['Mid Lane'] } }), v2, 'already converted wrongly');
+  const set = { ...v2, lanes: { 5: ['Roam'] }, lane: 'Roam' };
+  assert.deepEqual(upgrade(set), set, 'lanes set since then stay');
 });

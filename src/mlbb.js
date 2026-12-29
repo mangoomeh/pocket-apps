@@ -116,12 +116,15 @@ export function toggleLane(hero, lane, mine = {}) {
   return next.join() === hero.lanes.join() ? rest : { ...rest, [hero.id]: next };
 }
 
-// The first version kept a list of heroes per lane; now there's one list, with the lanes each
-// was chosen for: { 'Gold Lane': [1, 2], … } → { heroes: [1, 2, …], lanes: { 1: ['Gold Lane'] } }.
-export function fromPools(pools) {
-  const lanes = {};
-  for (const lane of LANES) for (const id of pools?.[lane] || []) (lanes[id] ||= []).push(lane);
-  return { heroes: Object.keys(lanes).map(Number), lanes };
+// Brings saved choices up to date. The first version kept a list of heroes per lane; now there's
+// one list, and heroes start in their usual lanes. The lane a hero was listed under isn't kept:
+// people put everyone they play under a single lane. The version after that did keep it, so
+// lanes saved without `v: 2` are dropped, once.
+export function upgrade(saved) {
+  if (saved.v === 2) return saved;
+  const { pools, ...rest } = saved;
+  const heroes = Array.isArray(rest.heroes) ? rest.heroes : [...new Set(Object.values(pools || {}).flat())];
+  return { ...rest, v: 2, heroes, lanes: {}, lane: '' };
 }
 
 const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');

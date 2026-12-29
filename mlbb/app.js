@@ -1,6 +1,6 @@
 import { keepUnreadable } from '../shared/store.js';
 import { holdReady } from '../shared/pwa.js';
-import { FEED_URL, IMAGES, LANES, RANKS, readFeed, rankPicks, findHeroes, lanesOf, toggleLane, fromPools, points } from '../src/mlbb.js';
+import { FEED_URL, IMAGES, LANES, RANKS, readFeed, rankPicks, findHeroes, lanesOf, toggleLane, upgrade, points } from '../src/mlbb.js';
 import { $, esc, toast } from '../shared/ui.js';
 
 // One page, top to bottom: the enemy's heroes, the heroes you can play (chosen once and
@@ -12,14 +12,10 @@ const TEAM = 5;
 const SHORT = 10; // picks shown before "Show all"
 
 function load() {
-  const fresh = { enemies: [], heroes: [], lanes: {}, lane: '', rank: '101', by: 'estimate' };
+  const fresh = { v: 2, enemies: [], heroes: [], lanes: {}, lane: '', rank: '101', by: 'estimate' };
   try {
     const s = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (s?.pools && !s.heroes) { // the first version's list per lane
-      const { pools, ...rest } = s;
-      return { ...fresh, ...rest, ...fromPools(pools), lane: '' };
-    }
-    if (Array.isArray(s?.heroes)) return { ...fresh, ...s };
+    if (s?.pools || Array.isArray(s?.heroes)) return { ...fresh, ...upgrade(s) };
   } catch { /* storage unavailable or corrupt: start fresh */ }
   return fresh;
 }
