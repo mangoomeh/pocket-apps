@@ -3,7 +3,7 @@
 // The file list and VERSION are written by tools/build-sw.js (`npm run sw`); don't edit them by hand.
 
 // <files>
-const VERSION = "ccc8b548f107";
+const VERSION = "38d50682d718";
 const FILES = [
   "./",
   "petty-cash/",
@@ -23,6 +23,7 @@ const FILES = [
   "spend/",
   "palm/",
   "bus/",
+  "mlbb/",
   "manifest.webmanifest",
   "shared/backup.js",
   "shared/pwa.js",
@@ -45,6 +46,7 @@ const FILES = [
   "src/learnai.js",
   "src/lists.js",
   "src/lunar.js",
+  "src/mlbb.js",
   "src/onchain.js",
   "src/palm.js",
   "src/places.js",
@@ -78,6 +80,8 @@ const FILES = [
   "icons/learnai-apple.png",
   "icons/lists-192.png",
   "icons/lists-apple.png",
+  "icons/mlbb-192.png",
+  "icons/mlbb-apple.png",
   "icons/palm-192.png",
   "icons/palm-apple.png",
   "icons/petty-cash-192.png",
@@ -236,7 +240,9 @@ const FILES = [
   "palm/app.js",
   "palm/manifest.webmanifest",
   "bus/app.js",
-  "bus/manifest.webmanifest"
+  "bus/manifest.webmanifest",
+  "mlbb/app.js",
+  "mlbb/manifest.webmanifest"
 ];
 // </files>
 

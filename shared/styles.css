@@ -2327,3 +2327,70 @@ body:not(.ready) .balance .big, body:not(.ready) .balance .muted:not(:empty) {
 .bs-settings summary { font-weight: 700; }
 .bs-credit { margin-top: .75rem; font-size: .8rem; }
 @media (prefers-reduced-motion: reduce) { .bs-acc.appear .bs-body { animation: none; } .bs-chev { transition: none; } }
+
+/* ---- Hero Picks -------------------------------------------------------------------------------- */
+.theme-mlbb { --accent: #1e3a5f; --accent-text: #ffffff; }
+@media (prefers-color-scheme: dark) { .theme-mlbb { --accent: #f2c14e; --accent-text: #1b1503; } }
+.theme-mlbb .balance { background: linear-gradient(160deg, #2b5482, #14263f); color: #fff; }
+.tile.mlbb { background: #1e3a5f; color: #fff; border-color: #1e3a5f; }
+.tile.mlbb small { color: rgb(255 255 255 / .95); }
+
+.ml-head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; min-height: 2rem; }
+.ml-head h2, .ml-head h3 { margin: 0; }
+.ml-head h3 { font-size: .95rem; }
+.ml-face { position: relative; flex: none; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; overflow: hidden; background: var(--bg); color: var(--muted); font-weight: 700; }
+.ml-face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+.ml-slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .35rem; margin-top: .6rem; }
+.ml-slot { position: relative; display: flex; flex-direction: column; align-items: center; gap: .3rem; min-width: 0; padding: .25rem 0; border: 0; background: none; color: var(--text); font: inherit; font-size: .75rem; cursor: pointer; }
+.ml-slot .ml-face { width: 3.2rem; height: 3.2rem; border: 2px solid var(--bad); }
+.ml-slot > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ml-slot.empty { color: var(--muted); }
+.ml-slot.empty .ml-face { border: 2px dashed var(--border); font-size: 1.4rem; font-weight: 400; }
+.ml-x { position: absolute; top: 0; left: calc(50% + .95rem); display: grid; place-items: center; width: 1.1rem; height: 1.1rem; border-radius: 50%; background: var(--text); color: var(--card); font-style: normal; font-size: .85rem; line-height: 1; }
+
+.ml-lanes { display: grid; grid-template-columns: repeat(5, 1fr); gap: .3rem; margin-top: .6rem; }
+.ml-lanes .jb-chip { min-height: 2.6rem; padding: .3rem 0; }
+.ml-pool-head { margin-top: .9rem; }
+.ml-pool { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .4rem; }
+.ml-pool[hidden] { display: none; }
+.ml-chip { display: inline-flex; align-items: center; gap: .4rem; padding: .15rem .7rem .15rem .2rem; border-radius: 999px; background: var(--bg); font-size: .88rem; }
+.ml-chip .ml-face { width: 1.7rem; height: 1.7rem; font-size: .8rem; }
+#pool-hint:empty { display: none; }
+
+.ml-results select { max-width: 11rem; padding: .4rem .5rem; border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--text); font: inherit; font-size: .88rem; }
+.ml-sort { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem; margin: .7rem 0 .5rem; padding: .25rem; border-radius: 12px; background: var(--bg); }
+.ml-sort button { min-height: 2.4rem; border: 0; border-radius: 9px; background: none; color: var(--muted); font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer; }
+.ml-sort button[aria-pressed="true"] { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgb(0 0 0 / .15); }
+.ml-list { margin: .3rem -1rem 0; padding: 0; list-style: none; }
+.ml-list > li { border-top: 1px solid var(--border); }
+.ml-pick { display: flex; align-items: center; gap: .65rem; width: 100%; padding: .6rem 1rem; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ml-pick:active { background: var(--bg); }
+.ml-no { flex: none; width: 1.3rem; color: var(--muted); font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.ml-name { flex: 1; min-width: 0; }
+.ml-name b, .ml-name small { display: block; }
+.ml-name small { color: var(--muted); font-size: .8rem; line-height: 1.3; }
+.ml-score { flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+.ml-score b { display: block; font-size: 1.25rem; line-height: 1.15; }
+.ml-score small { color: var(--muted); font-size: .8rem; font-weight: 600; }
+.ml-results .up { color: var(--ok); }
+.ml-results .down { color: #b91c1c; }
+@media (prefers-color-scheme: dark) { .ml-results .down { color: #f87171; } }
+.ml-why { margin: 0 1rem .8rem 2.95rem; padding: .3rem .8rem; border-radius: 12px; background: var(--bg); list-style: none; font-size: .9rem; }
+.ml-why li { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .3rem 0; }
+.ml-why b { font-variant-numeric: tabular-nums; }
+.ml-why b.even { color: var(--muted); font-weight: 400; }
+.ml-why .total { border-top: 1px solid var(--border); font-weight: 700; }
+.ml-vs { display: inline-flex; align-items: center; gap: .45rem; }
+.ml-vs .ml-face { width: 1.6rem; height: 1.6rem; font-size: .75rem; }
+.ml-more { display: block; margin: .6rem auto 0; }
+.ml-more[hidden] { display: none; }
+
+.ml-sheet { height: 90dvh; }
+.ml-sheet-in { display: flex; flex-direction: column; height: 100%; }
+.ml-picker-tools { padding: .75rem 1rem .6rem; border-bottom: 1px solid var(--border); }
+.ml-grid { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(4.4rem, 1fr)); align-content: start; gap: .3rem; padding: .7rem 1rem calc(1rem + env(safe-area-inset-bottom)); }
+.ml-grid .hint { grid-column: 1 / -1; }
+.ml-hero { display: flex; flex-direction: column; align-items: center; gap: .3rem; min-width: 0; padding: .45rem .1rem; border: 2px solid transparent; border-radius: 12px; background: none; color: var(--text); font: inherit; font-size: .76rem; line-height: 1.15; text-align: center; cursor: pointer; }
+.ml-hero .ml-face { width: 3.2rem; height: 3.2rem; }
+.ml-hero[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); font-weight: 700; }

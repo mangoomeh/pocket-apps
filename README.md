@@ -182,6 +182,22 @@ Tracks what you spend, by category, against a monthly budget.
   shorter month). Stop one any time; past ones stay.
 - **Export** to a CSV spreadsheet. Logic in `src/spend.js`; kept on the phone and included in backups.
 
+### ⚔️ Hero Picks (`mlbb/`)
+
+For Mobile Legends drafts: give it the enemy's heroes and the ones you play, and it ranks your picks.
+
+- **Enemy team:** up to five heroes; the ranking updates as they're picked. "New match" clears them.
+- **Your heroes:** choose a lane and the heroes you play there (any hero, not just the lane's usual ones). Each lane
+  remembers its own list. With none chosen, every hero of the lane is ranked.
+- **The ranking:** each hero's own win rate moved by its edge against every enemy, or by matchup alone. Tap a hero for
+  the edge against each enemy. Pick your rank for its own numbers.
+- **Data:** Moonton's ranked statistics (past 7 days first, then 15 and 30), fetched every morning
+  (`tools/fetch-mlbb.mjs`). Moonton lists only the five best and five worst opponents of each hero, so gaps are filled
+  from other ranks, where the same hero nearly always has the edge; pairs on no list count as even. Edges against
+  five enemies are added up, which doesn't capture how a team works together. Hero pictures load from Moonton's site.
+- Logic in `src/mlbb.js`; lanes and heroes are kept on the phone and included in backups. A fan-made helper, not
+  affiliated with Moonton.
+
 ### 📝 Lists (`lists/`)
 
 Lists of things to tick off: to-dos, groceries, packing, shopping, or any list you name.
@@ -470,7 +486,7 @@ rather than shipping an old offline copy.
 Every push to `main` runs the tests and publishes to GitHub Pages (`.github/workflows/pages.yml`).
 
 Data the apps read comes from `.github/workflows/data.yml`, which runs every morning (or from the Actions page):
-it fetches the job feed (`tools/fetch-jobs.mjs`) and publishes it to the `data` branch as a single commit that
+it fetches the job feed (`tools/fetch-jobs.mjs`) and the Hero Picks feed (`tools/fetch-mlbb.mjs`) and publishes them to the `data` branch as a single commit that
 each run replaces. The apps load it from `raw.githubusercontent.com`, so new data doesn't need a redeploy.
 
 ## Layout
@@ -486,8 +502,8 @@ each run replaces. The apps load it from `raw.githubusercontent.com`, so new dat
 - `manifest.webmanifest` in each folder, and `icons/`: what a phone uses when an app is added to the home screen
 - `shared/styles.css`: every app's styles and themes (Sushiro, Windows 95 for Petty Cash, and so on)
 - `shared/ui.js`: helpers every app uses (`$`, `esc`, `toast`, `switchTab`)
-- `petty-cash/`, `sushiro/`, `split/`, `trip/`, `ziwei/`, `calc84/`, `wallets/`, `bazi/`, `fengshui/`, `learnai/`, `godigital/`, `tarot/`, `jobs/`, `lists/`, `spend/`, `palm/`, `bus/`: each app's page and UI script
-- `src/`: the logic as pure functions (`cash.js`, `sushiro.js`, `split.js`, `trip.js`, `sync.js` (share links and merging), `backup.js`, `ti84.js`, `onchain.js`, `bazi.js`, `baziread.js`, `bazimatch.js`, `ziwei.js`, `fengshui.js`, `plangrid.js`, `places.js`, `learnai.js`, `jobs.js`, `interview.js`, `lists.js`, `spend.js`, `palm.js`, `bus.js`, `jobfeed.js`, `compass.js`), with all money in integer cents
+- `petty-cash/`, `sushiro/`, `split/`, `trip/`, `ziwei/`, `calc84/`, `wallets/`, `bazi/`, `fengshui/`, `learnai/`, `godigital/`, `tarot/`, `jobs/`, `lists/`, `spend/`, `palm/`, `bus/`, `mlbb/`: each app's page and UI script
+- `src/`: the logic as pure functions (`cash.js`, `sushiro.js`, `split.js`, `trip.js`, `sync.js` (share links and merging), `backup.js`, `ti84.js`, `onchain.js`, `bazi.js`, `baziread.js`, `bazimatch.js`, `ziwei.js`, `fengshui.js`, `plangrid.js`, `places.js`, `learnai.js`, `jobs.js`, `interview.js`, `lists.js`, `spend.js`, `palm.js`, `bus.js`, `jobfeed.js`, `mlbb.js`, `compass.js`), with all money in integer cents
 - `tests/`: unit tests for `src/`, plus checks that the offline and install files are complete
 - `tools/`: `build-sw.js` (offline file list) and `build-pwa.py` (icons and manifests)
 

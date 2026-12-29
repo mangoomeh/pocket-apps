@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1e3a5f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Hero Picks</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="../icons/mlbb-apple.png">
+  <link rel="icon" href="../icons/mlbb-192.png">
+  <script type="module" src="../shared/pwa.js"></script>
+  <link rel="stylesheet" href="../shared/styles.css">
+</head>
+<body class="theme-mlbb" data-saves="mlbb-v1">
+  <header class="balance">
+    <a class="back" href="../">‹ Apps</a>
+    <p class="eyebrow">Mobile Legends draft helper</p>
+    <p class="big">Hero Picks</p>
+    <p class="muted" id="subline">Your best picks into the enemy team</p>
+  </header>
+
+  <div class="boot" role="status"><span class="sr-only">Loading…</span>
+    <div class="boot-card" aria-hidden="true"><i></i><i class="w80"></i><i class="w60"></i></div>
+    <div class="boot-card" aria-hidden="true"><i></i><i></i><i class="w80"></i><i class="w60"></i></div>
+  </div>
+  <main>
+    <div class="card" id="problem" hidden>
+      <p id="problem-text"></p>
+      <div class="actions"><button type="button" class="secondary" id="retry">Try again</button></div>
+    </div>
+
+    <div id="app" hidden>
+      <section class="card">
+        <div class="ml-head"><h2>Enemy team</h2><button type="button" class="text-btn" id="new-match" hidden>New match</button></div>
+        <div class="ml-slots" id="enemies"></div>
+      </section>
+
+      <section class="card">
+        <h2>Your lane</h2>
+        <div class="ml-lanes" id="lanes" role="group" aria-label="Your lane"></div>
+        <div class="ml-head ml-pool-head"><h3 id="pool-title"></h3><button type="button" class="text-btn" id="edit-pool"></button></div>
+        <div class="ml-pool" id="pool"></div>
+        <p class="hint" id="pool-hint"></p>
+      </section>
+
+      <section class="card ml-results" aria-labelledby="results-title">
+        <div class="ml-head"><h2 id="results-title">Best picks</h2>
+          <select id="rank" aria-label="Your rank"></select></div>
+        <div class="ml-sort" id="sort" role="group" aria-label="Rank by">
+          <button type="button" data-by="estimate">Win chance</button><button type="button" data-by="matchup">Matchup only</button>
+        </div>
+        <p class="hint" id="results-hint"></p>
+        <ol class="ml-list" id="results"></ol>
+        <button type="button" class="text-btn ml-more" id="more" hidden></button>
+      </section>
+
+      <details class="card">
+        <summary>How this works</summary>
+        <p class="hint">Numbers are Moonton's own ranked statistics, updated every morning. A hero's <b>win chance</b> is its win rate, moved by how much that changes when it meets each enemy. <b>Matchup only</b> ranks by those changes alone.</p>
+        <p class="hint">Moonton lists each hero's five best and five worst opponents, so <b>about even</b> means neither hero stands out. Matchups are added up one by one: team combos, builds and how well you play a hero aren't counted, so treat it as a guide.</p>
+        <p class="hint" id="updated"></p>
+        <p class="hint">A fan-made helper, not affiliated with Moonton.</p>
+      </details>
+    </div>
+  </main>
+
+  <!-- Choosing heroes: the enemy's, or yours for a lane. -->
+  <dialog class="jb-sheet ml-sheet" id="picker" aria-labelledby="picker-title">
+    <div class="ml-sheet-in">
+      <div class="jb-sheet-head"><h2 id="picker-title"></h2><button type="button" class="text-btn strong" id="picker-done">Done</button></div>
+      <div class="ml-picker-tools">
+        <input class="jb-search" id="picker-q" type="search" placeholder="Find a hero" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Find a hero">
+        <div class="jb-filters" id="picker-lanes" role="group" aria-label="Lane"></div>
+      </div>
+      <div class="ml-grid" id="picker-grid"></div>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

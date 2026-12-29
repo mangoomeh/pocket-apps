@@ -24,8 +24,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      # Start from what's published, so a feed that fails today keeps yesterday's copy.
+      - name: Last published feeds
+        run: |
+          mkdir -p out
+          if git fetch -q --depth 1 origin data; then git archive FETCH_HEAD | tar -x -C out; fi
       - name: Job Tracker feed (MyCareersFuture)
+        id: jobs
+        continue-on-error: true
         run: node tools/fetch-jobs.mjs out/jobs.json
+      - name: Hero Picks feed (Moonton)
+        id: mlbb
+        continue-on-error: true
+        run: node tools/fetch-mlbb.mjs out/mlbb.json
       - name: Publish to the data branch
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -38,3 +49,6 @@ jobs:
           git add -A
           git commit -qm "Data feeds, $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -qf "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
+      - name: Report a feed that failed
+        if: steps.jobs.outcome == 'failure' || steps.mlbb.outcome == 'failure'
+        run: echo "::error::A feed couldn't be fetched, so its last copy was kept." && exit 1
