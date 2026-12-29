@@ -20,6 +20,11 @@
     <p class="muted" id="subline">Your best picks for this draft</p>
   </header>
 
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="ban">Ban</button>
+    <button role="tab" data-tab="pick" aria-selected="true">Pick</button>
+  </nav>
+
   <div class="boot" role="status"><span class="sr-only">Loading…</span>
     <div class="boot-card" aria-hidden="true"><i></i><i class="w80"></i><i class="w60"></i></div>
     <div class="boot-card" aria-hidden="true"><i></i><i></i><i class="w80"></i><i class="w60"></i></div>
@@ -31,11 +36,27 @@
     </div>
 
     <div id="app" hidden>
+      <div data-panel="ban" hidden>
+        <section class="card">
+          <div class="ml-head"><h2 id="bans-title">Banned</h2><button type="button" class="text-btn ml-new" hidden>New match</button></div>
+          <div class="ml-slots ml-bans" id="bans"></div>
+        </section>
+
+        <section class="card ml-results" aria-labelledby="who-title">
+          <div class="ml-head"><h2 id="who-title">Who to ban</h2><select class="ml-rank" aria-label="Your rank"></select></div>
+          <div class="ml-lanes ml-lane-filter" role="group" aria-label="Protect your heroes in"></div>
+          <p class="hint" id="ban-hint"></p>
+          <ol class="ml-list" id="ban-list"></ol>
+        </section>
+      </div>
+
+      <div data-panel="pick">
       <section class="card">
-        <div class="ml-head"><h2>Enemy team</h2><button type="button" class="text-btn" id="new-match" hidden>New match</button></div>
+        <div class="ml-head"><h2>Enemy team</h2><button type="button" class="text-btn ml-new" hidden>New match</button></div>
         <div class="ml-slots" id="enemies"></div>
         <h2 class="ml-team">Your teammates <small>(optional)</small></h2>
         <div class="ml-slots ml-mates" id="mates"></div>
+        <p class="ml-needs" id="needs" hidden></p>
       </section>
 
       <section class="card">
@@ -49,8 +70,8 @@
 
       <section class="card ml-results" aria-labelledby="results-title">
         <div class="ml-head"><h2 id="results-title">Best picks</h2>
-          <select id="rank" aria-label="Your rank"></select></div>
-        <div class="ml-lanes" id="lanes" role="group" aria-label="Lane"></div>
+          <select class="ml-rank" aria-label="Your rank"></select></div>
+        <div class="ml-lanes ml-lane-filter" role="group" aria-label="Lane"></div>
         <div class="ml-sort" id="sort" role="group" aria-label="Rank by">
           <button type="button" data-by="estimate">Win chance</button><button type="button" data-by="draft">Draft only</button>
         </div>
@@ -58,18 +79,21 @@
         <ol class="ml-list" id="results"></ol>
         <button type="button" class="text-btn ml-more" id="more" hidden></button>
       </section>
+      </div>
 
       <details class="card">
         <summary>How this works</summary>
         <p class="hint">Numbers are Moonton's own ranked statistics, updated every morning. A hero's <b>win chance</b> is its win rate, moved by how much that changes against each enemy and alongside each teammate. <b>Draft only</b> ranks by those changes alone, leaving out how strong the hero is by itself.</p>
-        <p class="hint">Moonton lists each hero's five best and worst opponents and teammates, so <b>about even</b> means a pair doesn't stand out. Pairs are added up one by one: the team's overall balance, builds and how well you play a hero aren't counted, so treat it as a guide.</p>
+        <p class="hint">Moonton lists each hero's five best and worst opponents and teammates, so <b>about even</b> means a pair doesn't stand out. Pairs are added up one by one: builds and how well you play a hero aren't counted, so treat it as a guide.</p>
+        <p class="hint"><b>Who to ban</b> weighs three things: how many points a hero takes off yours, how strong it is by itself, and how often it's picked when it isn't banned.</p>
+        <p class="hint">What your team is <b>missing</b> doesn't change the win chance, as there are no statistics for it. Moonton's written tips are shown only where its statistics agree.</p>
         <p class="hint" id="updated"></p>
         <p class="hint">A fan-made helper, not affiliated with Moonton.</p>
       </details>
     </div>
   </main>
 
-  <!-- Choosing heroes: the enemy's, your teammates', or the ones you play. -->
+  <!-- Choosing heroes: banned ones, the enemy's, your teammates', or the ones you play. -->
   <dialog class="jb-sheet ml-sheet" id="picker" aria-labelledby="picker-title">
     <div class="ml-sheet-in">
       <div class="jb-sheet-head"><h2 id="picker-title"></h2><button type="button" class="text-btn strong" id="picker-done">Done</button></div>

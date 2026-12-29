@@ -2347,6 +2347,15 @@ body:not(.ready) .balance .big, body:not(.ready) .balance .muted:not(:empty) {
 .ml-slot > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 h2.ml-team { display: block; margin: .9rem 0 0; }
 .ml-mates .ml-slot .ml-face { border-color: #2563eb; }
+.ml-bans .ml-slot .ml-face { border-color: var(--muted); }
+.ml-bans .ml-face img { filter: grayscale(1); }
+.ml-needs { margin: .8rem 0 0; padding: .55rem .75rem; border-radius: 10px; background: var(--bg); font-size: .9rem; }
+.ml-ban-row { display: flex; align-items: center; padding-right: 1rem; }
+.ml-ban-row .ml-pick { flex: 1; min-width: 0; }
+.ml-ban { flex: none; min-height: 2.4rem; padding: .3rem .9rem; font-size: .88rem; }
+.ml-name .ml-adds { color: var(--ok); font-weight: 600; }
+.ml-why .ml-note { padding-top: 0; color: var(--muted); font-size: .84rem; }
+.ml-tip { margin: 0 1rem .7rem 2.95rem; color: var(--muted); font-size: .84rem; line-height: 1.45; }
 .ml-slot.empty { color: var(--muted); }
 .ml-slots .ml-slot.empty .ml-face { border: 2px dashed var(--border); font-size: 1.4rem; font-weight: 400; }
 .ml-x { position: absolute; top: 0; left: calc(50% + .95rem); display: grid; place-items: center; width: 1.1rem; height: 1.1rem; border-radius: 50%; background: var(--text); color: var(--card); font-style: normal; font-size: .85rem; line-height: 1; }
@@ -2383,7 +2392,7 @@ h2.ml-team { display: block; margin: .9rem 0 0; }
 @media (prefers-color-scheme: dark) { .ml-results .down { color: #f87171; } }
 .ml-why { margin: 0 1rem .8rem 2.95rem; padding: .3rem .8rem; border-radius: 12px; background: var(--bg); list-style: none; font-size: .9rem; }
 .ml-why li { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .3rem 0; }
-.ml-why b { font-variant-numeric: tabular-nums; }
+.ml-why b { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ml-why b.even { color: var(--muted); font-weight: 400; }
 .ml-why .total { border-top: 1px solid var(--border); font-weight: 700; }
 .ml-vs { display: inline-flex; align-items: center; gap: .45rem; }

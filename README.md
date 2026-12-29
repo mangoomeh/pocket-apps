@@ -188,6 +188,10 @@ For Mobile Legends drafts: give it both teams' heroes and the ones you play, and
 
 - **The draft:** up to five enemies and, optionally, your four teammates; the ranking updates as they're picked. "New
   match" clears both.
+- **Bans:** who to ban for the heroes you play, by the points a hero takes off yours, its own strength and how often
+  it's picked when open. Banned heroes drop out of the picks.
+- **Team balance:** from the second teammate on, it says if the team has no tank, crowd control, magic or physical
+  damage, and marks picks that add it. This doesn't change the win chance.
 - **My heroes:** the heroes you can play, chosen once and remembered. They're sorted into their usual lanes, which you
   can change per hero (open it in the ranking). With none chosen, every hero is ranked.
 - **Lanes:** rank all your heroes together, or only those for one lane.
@@ -195,8 +199,8 @@ For Mobile Legends drafts: give it both teams' heroes and the ones you play, and
   teammate, or by those alone ("Draft only"). Tap a hero for each pair. Pick your rank for its own numbers.
 - **Data:** Moonton's ranked statistics (past 7 days first, then 15 and 30), fetched every morning
   (`tools/fetch-mlbb.mjs`). Moonton lists only the five best and worst opponents and teammates of each hero, so gaps are
-  filled from other ranks, which nearly always agree; pairs on no list count as even. Pairs are added up, which
-  doesn't capture a team's overall balance. Hero pictures load from Moonton's site.
+  filled from other ranks, which nearly always agree; pairs on no list count as even. Pairs are simply added up.
+  Moonton's written tips often contradict its statistics, so only those the numbers agree with are shown. Hero pictures load from Moonton's site.
 - Logic in `src/mlbb.js`; lanes and heroes are kept on the phone and included in backups. A fan-made helper, not
   affiliated with Moonton.
 
